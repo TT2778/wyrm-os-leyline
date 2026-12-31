@@ -22,6 +22,8 @@ import {
 } from './config';
 import { BOSS_DEFS, getBossForWave } from './core/bosses';
 import {
+  getEffectiveNodeCap,
+  getEffectiveOverclockCost,
   getEffectiveTowerCost,
   getEmberSplashTiles,
   getFrostSlowParams,
@@ -218,7 +220,7 @@ function createDefaultRecord(): MapDifficultyRecord {
 
 function createDefaultMapSave(diff: DifficultyId): MapSaveData {
   return {
-    stardust: INITIAL_STARDUST,
+    stardust: DIFFICULTIES[diff].initialDust,
     waveNumber: 1,
     totalPurified: 0,
     totalNudges: 0,
@@ -292,6 +294,8 @@ export class WyrmGame {
   private slowMoTimer = 0; // 二阶段狂暴变身 0.45s 慢动作
   private bossScreenShake = 0;
   private bossHeartbeatTimer = 0;
+  private nodeCapToastText: string | null = null;
+  private nodeCapToastTimer = 0;
 
   private waveSnapshot: WaveSnapshot | null = null;
   private victoryAudit: VictoryAudit | null = null;
@@ -390,8 +394,9 @@ export class WyrmGame {
       if (rawDust !== null && Number(rawDust) >= 0) {
         this.stardust = Math.floor(Number(rawDust));
       } else if (qWave >= 1) {
-        // 未显式传 devDust 时，按波次补齐贴近实战的星尘预算
-        this.stardust = qWave >= 10 ? 460 : qWave >= 5 ? 280 : 140;
+        // 未显式传 devDust 时，按波次与难度补齐贴近实战的星尘预算
+        const diff = this.getDiffConfig();
+        this.stardust = qWave >= 10 ? 480 : qWave >= 5 ? 260 : diff.initialDust;
       }
       if (qWave >= 1 || rawDust !== null) {
         this.rebuildLeylines();
@@ -537,6 +542,7 @@ export class WyrmGame {
       endlessMode: this.endlessMode,
       towers: this.towers.map((t) => ({
         type: t.type,
+        level: t.level,
         col: t.col,
         row: t.row,
         costPaid: t.costPaid,
@@ -595,32 +601,37 @@ export class WyrmGame {
 
     this.towers = data.towers
       .filter((t) => t.type in TOWER_DEFS && isBuildableCell(this.activeMapId, t.col, t.row))
-      .map((t) => ({
-        id: this.nextId++,
-        type: t.type,
-        col: t.col,
-        row: t.row,
-        costPaid:
-          typeof t.costPaid === 'number' && t.costPaid > 0
-            ? t.costPaid
-            : getEffectiveTowerCost(TOWER_DEFS[t.type].cost, this.installedPatches),
-        hp:
-          typeof t.hp === 'number'
-            ? Math.max(1, Math.min(TOWER_MAX_HP, Math.round(t.hp)))
-            : TOWER_MAX_HP,
-        maxHp: TOWER_MAX_HP,
-        cooldownTimer: 0.28,
-        linked: false,
-        linkCount: 0,
-        fireFlash: 0,
-        chargeGlow: 0,
-        pulsePhase: Math.random() * Math.PI * 2,
-        jamTimer: 0,
-        burnTimer: 0,
-        paralyzeTimer: 0,
-        rebootFlash: 0,
-        hitFlash: 0,
-      }));
+      .map((t) => {
+        const lvl: 1 | 2 = t.level === 2 ? 2 : 1;
+        const maxHp = lvl === 2 ? TOWER_MAX_HP + 1 : TOWER_MAX_HP;
+        return {
+          id: this.nextId++,
+          type: t.type,
+          level: lvl,
+          col: t.col,
+          row: t.row,
+          costPaid:
+            typeof t.costPaid === 'number' && t.costPaid > 0
+              ? t.costPaid
+              : getEffectiveTowerCost(TOWER_DEFS[t.type].cost, this.installedPatches),
+          hp:
+            typeof t.hp === 'number'
+              ? Math.max(1, Math.min(maxHp, Math.round(t.hp)))
+              : maxHp,
+          maxHp,
+          cooldownTimer: 0.28,
+          linked: false,
+          linkCount: 0,
+          fireFlash: 0,
+          chargeGlow: 0,
+          pulsePhase: Math.random() * Math.PI * 2,
+          jamTimer: 0,
+          burnTimer: 0,
+          paralyzeTimer: 0,
+          rebootFlash: 0,
+          hitFlash: 0,
+        };
+      });
     this.peakTowers = Math.max(this.peakTowers, this.towers.length);
 
     if (clearRuntime) {
@@ -651,6 +662,7 @@ export class WyrmGame {
       networkAttackCounter: this.networkAttackCounter,
       towers: this.towers.map((t) => ({
         type: t.type,
+        level: t.level,
         col: t.col,
         row: t.row,
         costPaid: t.costPaid,
@@ -687,26 +699,31 @@ export class WyrmGame {
     this.endlessMode = snap.endlessMode;
     this.networkAttackCounter = snap.networkAttackCounter;
 
-    this.towers = snap.towers.map((t) => ({
-      id: this.nextId++,
-      type: t.type,
-      col: t.col,
-      row: t.row,
-      costPaid: t.costPaid,
-      hp: Math.max(1, Math.min(TOWER_MAX_HP, t.hp ?? TOWER_MAX_HP)),
-      maxHp: TOWER_MAX_HP,
-      cooldownTimer: 0.25,
-      linked: false,
-      linkCount: 0,
-      fireFlash: 0,
-      chargeGlow: 0,
-      pulsePhase: Math.random() * Math.PI * 2,
-      jamTimer: 0,
-      burnTimer: 0,
-      paralyzeTimer: 0,
-      rebootFlash: 0,
-      hitFlash: 0,
-    }));
+    this.towers = snap.towers.map((t) => {
+      const lvl: 1 | 2 = t.level === 2 ? 2 : 1;
+      const maxHp = lvl === 2 ? TOWER_MAX_HP + 1 : TOWER_MAX_HP;
+      return {
+        id: this.nextId++,
+        type: t.type,
+        level: lvl,
+        col: t.col,
+        row: t.row,
+        costPaid: t.costPaid,
+        hp: Math.max(1, Math.min(maxHp, t.hp ?? maxHp)),
+        maxHp,
+        cooldownTimer: 0.25,
+        linked: false,
+        linkCount: 0,
+        fireFlash: 0,
+        chargeGlow: 0,
+        pulsePhase: Math.random() * Math.PI * 2,
+        jamTimer: 0,
+        burnTimer: 0,
+        paralyzeTimer: 0,
+        rebootFlash: 0,
+        hitFlash: 0,
+      };
+    });
 
     this.phase = 'playing';
     this.defeatSummary = null;
@@ -795,7 +812,27 @@ export class WyrmGame {
     return this.autoWave;
   }
 
+  public getEffectiveMaxNodes(): number {
+    return getEffectiveNodeCap(this.getDiffConfig().maxNodes, this.installedPatches);
+  }
+
+  private showNodeCapToast(): void {
+    const msg = '[负载已满] 已达当前难度节点上限，请拆除旧塔或升级现有节点';
+    this.nodeCapToastText = msg;
+    this.nodeCapToastTimer = 2.8;
+    this.audio.playUiBlip(false);
+    this.pushLog(msg, false, true);
+    this.hudDirty = true;
+    this.emitHud();
+  }
+
   public selectBuildType(type: TowerType | null): void {
+    if (type !== null && this.towers.length >= this.getEffectiveMaxNodes()) {
+      this.selectedBuildType = null;
+      this.previewCell = null;
+      this.showNodeCapToast();
+      return;
+    }
     this.selectedBuildType = this.selectedBuildType === type ? null : type;
     if (this.selectedBuildType !== null) {
       this.selectedTowerId = null;
@@ -842,13 +879,69 @@ export class WyrmGame {
   }
 
   public getRepairCost(tower: Tower): number {
-    const missing = Math.max(0, tower.maxHp - tower.hp);
-    if (missing <= 0) return 0;
-    return Math.max(6, Math.round(tower.costPaid * 0.22 * missing));
+    return tower.hp < tower.maxHp ? 25 : 0;
+  }
+
+  public getOverclockCost(tower: Tower): number {
+    if (tower.level >= 2) return 0;
+    return getEffectiveOverclockCost(TOWER_DEFS[tower.type].cost, this.installedPatches);
+  }
+
+  public getDismantleRefund(tower: Tower): number {
+    return Math.round(tower.costPaid * this.getDiffConfig().refundRate);
   }
 
   /**
-   * 紧急修复受损魔法塔：消耗少量星尘瞬间补满 3/3 耐久并清除灼烧/干扰
+   * 单塔「超频 Lv.2」：消耗基础造价 1.5×（不占用新节点上限），伤害 +30%、最大耐久 +1（变为 4 格并回满）
+   */
+  public overclockSelectedTower(): void {
+    if (this.selectedTowerId === null) return;
+    const tower = this.towers.find((t) => t.id === this.selectedTowerId);
+    if (!tower || tower.level >= 2) return;
+    const cost = this.getOverclockCost(tower);
+    if (this.stardust < cost) {
+      this.audio.playUiBlip(false);
+      this.pushLog(`星尘不足（超频 Lv.2 需 ${cost}◆）`);
+      this.emitHud();
+      return;
+    }
+
+    this.stardust -= cost;
+    tower.level = 2;
+    tower.maxHp = TOWER_MAX_HP + 1; // 4 格结构耐久
+    tower.hp = tower.maxHp; // 顺便回满耐久
+    tower.costPaid += cost;
+    tower.burnTimer = 0;
+    tower.jamTimer = 0;
+    tower.rebootFlash = 1.0;
+
+    const tx = this.tileCenterX(tower.col);
+    const ty = this.tileCenterY(tower.row);
+    this.rings.push({ x: tx, y: ty, radius: 3, maxRadius: 18, life: 0.42, maxLife: 0.42, tone: 'wyrm' });
+    this.rings.push({ x: tx, y: ty, radius: 2, maxRadius: 12, life: 0.28, maxLife: 0.28, tone: 'arc' });
+    this.particles.push({
+      x: tx,
+      y: ty - 8,
+      vx: 0,
+      vy: -9,
+      size: 1,
+      life: 0.95,
+      maxLife: 0.95,
+      kind: 'text',
+      text: 'LV2',
+    });
+    this.spawnBurst(tx, ty, 10, 'spark');
+    this.audio.playPatchInstall();
+    this.pushLog(
+      `★ 「${TOWER_DEFS[tower.type].name}」已超频至 Lv.2（-${cost}◆ · 伤害+30% · 耐久 ${tower.hp}/${tower.maxHp}）`,
+      true
+    );
+    this.saveState();
+    this.emitHud();
+  }
+
+  /**
+   * 紧急修复受损魔法塔：固定消耗 25◆ 恢复 1 点结构耐久并清除灼烧/干扰
    */
   public repairSelectedTower(): void {
     if (this.selectedTowerId === null) return;
@@ -863,7 +956,7 @@ export class WyrmGame {
     }
 
     this.stardust -= cost;
-    tower.hp = tower.maxHp;
+    tower.hp = Math.min(tower.maxHp, tower.hp + 1);
     tower.burnTimer = 0;
     tower.jamTimer = 0;
     tower.rebootFlash = 0.8;
@@ -872,7 +965,10 @@ export class WyrmGame {
     this.rings.push({ x: tx, y: ty, radius: 3, maxRadius: 13, life: 0.3, maxLife: 0.3, tone: 'arc' });
     this.spawnBurst(tx, ty, 6, 'spark');
     this.audio.playTowerReboot();
-    this.pushLog(`✦ 紧急修复「${TOWER_DEFS[tower.type].name}」耐久恢复 3/3（-${cost}◆）`, true);
+    this.pushLog(
+      `✦ 紧急修复「${TOWER_DEFS[tower.type].name}」耐久恢复 ${tower.hp}/${tower.maxHp}（-${cost}◆）`,
+      true
+    );
     this.saveState();
     this.emitHud();
   }
@@ -883,7 +979,9 @@ export class WyrmGame {
     if (idx === -1) return;
     const tower = this.towers[idx];
     const def = TOWER_DEFS[tower.type];
-    const refund = tower.costPaid;
+    const diff = this.getDiffConfig();
+    const refund = this.getDismantleRefund(tower);
+    const pct = Math.round(diff.refundRate * 100);
     this.towers.splice(idx, 1);
     this.stardust += refund;
     this.selectedTowerId = null;
@@ -891,7 +989,7 @@ export class WyrmGame {
     this.rebuildLeylines();
     this.spawnBurst(this.tileCenterX(tower.col), this.tileCenterY(tower.row), 6, 'dust');
     this.audio.playUiBlip(false);
-    this.pushLog(`已 100% 退还实付费用拆除「${def.name}」（+${refund}◆）`);
+    this.pushLog(`已拆除「${def.name}${tower.level === 2 ? ' ★Lv.2' : ''}」（返还 ${pct}%：+${refund}◆）`);
     this.saveState();
     this.emitHud();
   }
@@ -1323,19 +1421,27 @@ export class WyrmGame {
       return;
     }
 
-    if (this.selectedBuildType && isBuildableCell(this.activeMapId, cell.col, cell.row)) {
-      const isTouch = pointerType === 'touch' || window.matchMedia('(max-width: 960px)').matches;
-      if (isTouch && (this.previewCell?.col !== cell.col || this.previewCell?.row !== cell.row)) {
-        this.previewCell = { col: cell.col, row: cell.row };
-        this.selectedTowerId = null;
-        this.audio.playUiBlip(true);
-        this.hudDirty = true;
-        this.emitHud();
+    if (isBuildableCell(this.activeMapId, cell.col, cell.row)) {
+      if (this.towers.length >= this.getEffectiveMaxNodes()) {
+        this.previewCell = null;
+        this.selectedBuildType = null;
+        this.showNodeCapToast();
         return;
       }
-      this.previewCell = null;
-      this.tryBuildAt(cell.col, cell.row, this.selectedBuildType);
-      return;
+      if (this.selectedBuildType) {
+        const isTouch = pointerType === 'touch' || window.matchMedia('(max-width: 960px)').matches;
+        if (isTouch && (this.previewCell?.col !== cell.col || this.previewCell?.row !== cell.row)) {
+          this.previewCell = { col: cell.col, row: cell.row };
+          this.selectedTowerId = null;
+          this.audio.playUiBlip(true);
+          this.hudDirty = true;
+          this.emitHud();
+          return;
+        }
+        this.previewCell = null;
+        this.tryBuildAt(cell.col, cell.row, this.selectedBuildType);
+        return;
+      }
     }
 
     if (this.selectedTowerId !== null || this.previewCell !== null) {
@@ -1357,11 +1463,17 @@ export class WyrmGame {
   }
 
   private tryBuildAt(col: number, row: number, type: TowerType): void {
+    if (this.towers.length >= this.getEffectiveMaxNodes()) {
+      this.selectedBuildType = null;
+      this.showNodeCapToast();
+      return;
+    }
     const def = TOWER_DEFS[type];
     const effectiveCost = this.getTowerCost(type);
     if (this.stardust < effectiveCost) {
       this.audio.playUiBlip(false);
-      this.pushLog(`星尘不足（需要 ${effectiveCost}◆），可拆除旧塔原价返还`);
+      const refundPct = Math.round(this.getDiffConfig().refundRate * 100);
+      this.pushLog(`星尘不足（需要 ${effectiveCost}◆），可拆除旧塔返还 ${refundPct}%`);
       this.emitHud();
       return;
     }
@@ -1370,6 +1482,7 @@ export class WyrmGame {
     const tower: Tower = {
       id: this.nextId++,
       type: def.type,
+      level: 1,
       col,
       row,
       costPaid: effectiveCost,
@@ -1508,6 +1621,14 @@ export class WyrmGame {
 
     if (this.bossScreenShake > 0) {
       this.bossScreenShake = Math.max(0, this.bossScreenShake - rawDt);
+    }
+
+    if (this.nodeCapToastTimer > 0) {
+      this.nodeCapToastTimer = Math.max(0, this.nodeCapToastTimer - rawDt);
+      if (this.nodeCapToastTimer <= 0 && this.nodeCapToastText !== null) {
+        this.nodeCapToastText = null;
+        this.hudDirty = true;
+      }
     }
 
     if (this.bossWarning && this.phase === 'playing' && !this.externalPause) {
@@ -1659,10 +1780,12 @@ export class WyrmGame {
     const safeIndex = item.pathIndex % paths.length;
     const path = paths[safeIndex];
 
+    // 提高第 4–9 波小怪血量成长斜率，让中后期常规波次也有清晰推进压力
     const waveScale =
       1 +
-      (this.waveNumber - 1) * (this.endlessMode ? 0.28 : 0.2) +
-      (this.waveNumber >= 6 ? (this.waveNumber - 5) * 0.16 : 0);
+      (this.waveNumber - 1) * (this.endlessMode ? 0.28 : 0.22) +
+      (this.waveNumber >= 4 ? (this.waveNumber - 3) * 0.14 : 0) +
+      (this.waveNumber >= 7 ? (this.waveNumber - 6) * 0.1 : 0);
 
     let maxHp: number;
     let bossTitle: string | undefined;
@@ -1670,11 +1793,11 @@ export class WyrmGame {
       const bdef = BOSS_DEFS[item.bossId];
       const endlessScale = this.endlessMode ? 1 + (this.waveNumber - 10) * 0.24 : 1;
       if (item.bossId === 'eclipse_wyrm') {
-        // 终极 Boss 严格使用三档校准血量：简单 1400 / 普通 2000 / 噩梦 3300
+        // 终极 Boss 严格使用三档校准血量：简单 1400 / 普通 2100 / 噩梦 3400
         maxHp = Math.round(diff.eclipseBossHp * endlessScale);
       } else {
-        // 第 5 波小 Boss 同步回调约 20%
-        maxHp = Math.round(bdef.baseHp * diff.hpMult * endlessScale);
+        // 第 5 波小 Boss 精确使用三档独立血量：简单 450 / 普通 640 / 噩梦 835
+        maxHp = Math.round(diff.midBossHp * endlessScale);
       }
       bossTitle = `${bdef.code} ${bdef.name}`;
       this.bossLagHp = maxHp;
@@ -1715,6 +1838,7 @@ export class WyrmGame {
       shieldCooldown: item.type === 'priest' ? 2.2 : 0,
       slowTimer: 0,
       slowFactor: 1,
+      alchemyTriggered: false,
       hitFlash: 0,
       nudged: false,
       animPhase: Math.random() * 4,
@@ -2485,7 +2609,8 @@ export class WyrmGame {
         }
       }
 
-      const scaledDamage = Math.round(def.damage * dmgMult);
+      // 超频 Lv.2 伤害 +30%
+      const scaledDamage = Math.round(def.damage * dmgMult * (tower.level === 2 ? 1.3 : 1));
 
       if (tower.type === 'ember') {
         const splashPx =
@@ -2789,12 +2914,16 @@ export class WyrmGame {
               }
 
               if (alchemy && wasSlowed) {
-                const extraDust = Math.max(3, Math.round(ENEMY_DEFS[e.type].reward * diff.dustMult));
-                this.stardust += extraDust;
                 e.slowTimer = Math.max(e.slowTimer, 4.0);
-                this.spawnStardustOrbs(e.x, e.y, 3, 1.5);
-                this.spawnBurst(e.x, e.y, 4, 'spark');
-                this.hudDirty = true;
+                // v2.3 寒风炼金：每只魔物一生最多触发 1 次额外星尘掉落（杜绝无限吹退刷钱）
+                if (!e.alchemyTriggered) {
+                  e.alchemyTriggered = true;
+                  const extraDust = Math.max(2, Math.round(ENEMY_DEFS[e.type].reward * diff.dustMult));
+                  this.stardust += extraDust;
+                  this.spawnStardustOrbs(e.x, e.y, 3, 1.5);
+                  this.spawnBurst(e.x, e.y, 4, 'spark');
+                  this.hudDirty = true;
+                }
               }
 
               this.damageEnemy(e, totalGaleDmg, 'gale');
@@ -2867,11 +2996,13 @@ export class WyrmGame {
 
       const diff = this.getDiffConfig();
       const wasSlowed = enemy.slowTimer > 0;
-      const slowedBonus = wasSlowed ? (TOWER_DEFS.frost.bonusDust ?? 3) : 0;
       const baseReward = enemy.bossId
         ? BOSS_DEFS[enemy.bossId].reward
         : ENEMY_DEFS[enemy.type].reward;
-      let gain = Math.max(2, Math.round(baseReward * diff.dustMult)) + slowedBonus;
+      const baseGain = Math.max(2, Math.round(baseReward * diff.dustMult));
+      // 霜铃减速增产：严格限制为 +25%（向下取整，至少 +1）
+      const slowedBonus = wasSlowed ? Math.max(1, Math.floor(baseGain * 0.25)) : 0;
+      let gain = baseGain + slowedBonus;
 
       if (!enemy.bossId && def.splitsIntoWisps) {
         this.rings.push({ x: enemy.x, y: enemy.y, radius: 2, maxRadius: 14, life: 0.3, maxLife: 0.3, tone: 'gale' });
@@ -2887,10 +3018,11 @@ export class WyrmGame {
       if (
         sourceType === 'ember' &&
         hasPatch(this.installedPatches, 'stardust_fountain') &&
-        Math.random() < 0.3
+        Math.random() < 0.2
       ) {
+        // v3.3 星尘喷泉：20% 概率爆发 2 倍星尘
         fountainProc = true;
-        gain *= 3;
+        gain *= 2;
       }
 
       this.stardust += gain;
@@ -3165,14 +3297,15 @@ export class WyrmGame {
     const tower = this.towers.find((t) => t.col === col && t.row === row);
     if (tower) {
       const def = TOWER_DEFS[tower.type];
+      const lvlTag = tower.level === 2 ? ' ★Lv.2' : '';
       if (tower.paralyzeTimer > 0) {
-        return `${coord} ⚠ ${def.name}已瘫痪(${tower.paralyzeTimer.toFixed(1)}s) · 点击手动重启！`;
+        return `${coord} ⚠ ${def.name}${lvlTag}已瘫痪(${tower.paralyzeTimer.toFixed(1)}s) · 点击手动重启！`;
       }
       const effLinks = Math.min(4, tower.linkCount);
       const hpTag = tower.hp < tower.maxHp ? ` · 耐久 ${tower.hp}/${tower.maxHp}` : '';
       const debuff =
         tower.burnTimer > 0 ? ' · 灼烧(-40%速)' : tower.jamTimer > 0 ? ' · 干扰(-50%速)' : '';
-      return `${coord} ${def.name}${hpTag} · ${tower.linked ? `+${effLinks * 8}%速(${tower.linkCount}线)` : '独立'}${debuff}`;
+      return `${coord} ${def.name}${lvlTag}${hpTag} · ${tower.linked ? `+${effLinks * 8}%速(${tower.linkCount}线)` : '独立'}${debuff}`;
     }
     if (isPathCell(this.activeMapId, col, row)) return `${coord} 星界游荡路径`;
     if (isBuildableCell(this.activeMapId, col, row)) {
@@ -3220,13 +3353,17 @@ export class WyrmGame {
       standardMaxWaves: STANDARD_MAX_WAVES,
       linkCount: this.leylines.length,
       towerCount: this.towers.length,
-      minimalistActive:
-        hasPatch(this.installedPatches, 'minimalist_protocol') && this.towers.length <= 6,
+      maxNodes: this.getEffectiveMaxNodes(),
+      refundRate: diff.refundRate,
+      minimalistActive: hasPatch(this.installedPatches, 'minimalist_protocol'),
       speed: this.speed,
       autoWave: this.autoWave,
       selectedBuildType: this.selectedBuildType,
       selectedTower,
       selectedRepairCost: selectedTower ? this.getRepairCost(selectedTower) : 0,
+      selectedOverclockCost: selectedTower ? this.getOverclockCost(selectedTower) : 0,
+      selectedRefundAmount: selectedTower ? this.getDismantleRefund(selectedTower) : 0,
+      nodeCapToast: this.nodeCapToastText,
       relocatingTowerId: this.relocatingTowerId,
       previewCell: this.previewCell,
       previewLinkCount,
@@ -3601,26 +3738,52 @@ export class WyrmGame {
       const x = tower.col * TILE_SIZE;
       const y = tower.row * TILE_SIZE;
 
+      // 超频 Lv.2 专属视觉：双层亮色符文底座 + 顶部右上角像素星标 ★
+      if (tower.level === 2) {
+        ctx.fillStyle = p.l2;
+        ctx.fillRect(x + 1, y + 13, 14, 2);
+        ctx.fillStyle = p.l3;
+        ctx.fillRect(x + 2, y + 14, 12, 1);
+        ctx.fillRect(x + 1, y + 11, 1, 3);
+        ctx.fillRect(x + 14, y + 11, 1, 3);
+      }
+
       this.atlas.draw(ctx, key, matrix, x, y, p, {
         halo: true,
         flash: tower.fireFlash > 0.65 || tower.rebootFlash > 0.4 || tower.hitFlash > 0.4,
         alpha: tower.paralyzeTimer > 0 ? 0.58 : 1,
       });
 
+      if (tower.level === 2) {
+        // 顶部右上角极小像素 ★ 标记（暗底衬托，三套主题皆锐利可见）
+        const sx = x + 11;
+        const sy = y;
+        ctx.fillStyle = p.l0;
+        ctx.fillRect(sx, sy, 5, 5);
+        ctx.fillStyle = '#FFE47A';
+        ctx.fillRect(sx + 2, sy + 1, 1, 3);
+        ctx.fillRect(sx + 1, sy + 2, 3, 1);
+        ctx.fillStyle = '#FFFBE0';
+        ctx.fillRect(sx + 2, sy + 2, 1, 1);
+      }
+
       if (tower.linked && tower.paralyzeTimer <= 0) {
         ctx.fillStyle = p.l3;
         ctx.fillRect(x + 13, y + 13, 2, 2);
       }
 
-      // 受损时在塔底座下方显示 3 格迷你像素结构耐久条（满血隐藏不占视觉）
+      // 受损时在塔底座下方显示 3/4 格迷你像素结构耐久条（满血隐藏不占视觉）
       if (tower.hp < tower.maxHp) {
-        const barX = x + 2;
+        const segW = 3;
+        const gap = 1;
+        const totalW = tower.maxHp * segW + (tower.maxHp - 1) * gap;
+        const barX = x + Math.floor((TILE_SIZE - totalW) / 2);
         const barY = y + 15;
         ctx.fillStyle = p.l0;
-        ctx.fillRect(barX - 1, barY - 1, 14, 4);
+        ctx.fillRect(barX - 1, barY - 1, totalW + 2, 4);
         for (let i = 0; i < tower.maxHp; i++) {
           ctx.fillStyle = i < tower.hp ? (tower.hp === 1 ? '#FF2A4B' : p.l3) : p.l1;
-          ctx.fillRect(barX + i * 4, barY, 3, 2);
+          ctx.fillRect(barX + i * (segW + gap), barY, segW, 2);
         }
       }
 
@@ -3875,6 +4038,9 @@ export class WyrmGame {
       S: ['111', '100', '111', '001', '111'],
       U: ['101', '101', '101', '101', '111'],
       N: ['101', '111', '111', '101', '101'],
+      L: ['100', '100', '100', '100', '111'],
+      V: ['101', '101', '101', '101', '010'],
+      '2': ['111', '001', '111', '100', '111'],
     };
     ctx.fillStyle = color;
     for (let i = 0; i < text.length; i++) {

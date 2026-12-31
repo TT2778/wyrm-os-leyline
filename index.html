@@ -46,9 +46,18 @@
             class="metric-pill"
             data-tip-tap="true"
             data-tip-title="◆ 星尘储备"
-            data-tip="建塔资源；普通/噩梦同类型塔每多建 1 座基础费递增，拆除 100% 退还实付费用。"
+            data-tip="建塔/超频/修复资源；拆塔返还简单 100% / 普通 80% / 噩梦 70%。"
           >
-            ◆<strong id="m-dust">95</strong>
+            ◆<strong id="m-dust">85</strong>
+          </span>
+          <span
+            id="m-nodes"
+            class="metric-pill node-pill"
+            data-tip-tap="true"
+            data-tip-title="终端节点上限"
+            data-tip="简单无上限 / 普通上限 7 座 / 噩梦上限 5 座；满载后可点已建塔超频 Lv.2 或拆旧换新。"
+          >
+            节0/7
           </span>
         </div>
         <div class="mobile-quick-actions">
@@ -141,7 +150,7 @@
                   data-diff="easy"
                   type="button"
                   data-tip-title="简单 · 浅眠巡夜"
-                  data-tip="5 点安眠值、基础经济、仅第 10 波温和版 Boss、无限次回溯本波。"
+                  data-tip="5 安眠 · 无限节点 · 初始 110◆ · 同塔+10% · 拆塔 100% 返还 · 第 10 波 Boss (1400 HP) · 无限回溯。"
                 >
                   简单
                 </button>
@@ -150,7 +159,7 @@
                   data-diff="normal"
                   type="button"
                   data-tip-title="普通 · 星夜值守（默认）"
-                  data-tip="4 点安眠值、0.8×星尘、同塔递增费 +15%、全机制怪与第 5/10 波双 Boss、限 2 次回溯。"
+                  data-tip="4 安眠 · 上限 7 节点 · 初始 85◆ · 0.65×掉落 · 同塔+25% · 拆塔 80% 返还 · 双 Boss · 限 2 次回溯。"
                 >
                   普通
                 </button>
@@ -159,13 +168,23 @@
                   data-diff="nightmare"
                   type="button"
                   data-tip-title="噩梦 · 蚀月警戒"
-                  data-tip="3 点安眠值、0.65×星尘、同塔+25%费、双路高压+强化双 Boss、限 1 次回溯，通关授【蚀月徽章】。"
+                  data-tip="3 安眠 · 上限 5 节点 · 初始 75◆ · 0.55×掉落 · 同塔+35% · 拆塔 70% 返还 · 强化双 Boss · 限 1 次回溯。"
                 >
                   噩梦
                 </button>
               </div>
 
-              <span id="bf-status" class="bf-status">波次 01/10 · 0线</span>
+              <div class="bf-status-group">
+                <span
+                  id="bf-nodes"
+                  class="node-cap-badge"
+                  data-tip-title="终端算力节点上限"
+                  data-tip="简单无上限 / 普通最多 7 座 / 噩梦最多 5 座；满载后可拆除旧塔或超频现有节点至 Lv.2。"
+                >
+                  节点 0/7
+                </span>
+                <span id="bf-status" class="bf-status">波次 01/10 · 0线</span>
+              </div>
             </div>
 
             <!-- 首局 3 步非阻塞微引导条 -->
@@ -213,6 +232,11 @@
                   </div>
                 </div>
                 <div class="hazard-stripe bottom" aria-hidden="true"></div>
+              </div>
+
+              <!-- 节点满载轻量终端告警提示 -->
+              <div id="node-cap-toast" class="node-cap-toast" hidden>
+                [负载已满] 已达当前难度节点上限，请拆除旧塔或升级现有节点
               </div>
 
               <!-- 塔被瘫痪时的手动抢修提示 -->
@@ -315,11 +339,11 @@
             <div
               class="metric-cell has-tip"
               data-tip-title="◆ 星尘储备 / 净化采集率"
-              data-tip="普通 0.8× / 噩梦 0.65× 星尘产出，同类型塔递增建费，拆塔 100% 退还实付费用；≥95% 采集率获印章。"
+              data-tip="普通 0.65× / 噩梦 0.55× 星尘产出；拆塔返还 100%/80%/70%，满塔后可将余钱投入「超频 Lv.2」或 25◆ 修复。"
             >
               <span class="metric-label">星尘储备 / 采集率 <i class="tip-q">?</i></span>
               <div class="dual-metric">
-                <strong id="d-dust" class="metric-value">◆ 95</strong>
+                <strong id="d-dust" class="metric-value">◆ 85</strong>
                 <span id="d-rate" class="metric-sub-badge">100%</span>
               </div>
             </div>
@@ -386,9 +410,10 @@
             </div>
             <div class="inspector-actions">
               <button id="btn-confirm-preview" class="term-btn compact primary" type="button" hidden>确认构筑</button>
-              <button id="btn-repair" class="term-btn compact repair-btn" type="button" hidden>修复</button>
-              <button id="btn-relocate" class="term-btn compact" type="button">一键换位</button>
-              <button id="btn-dismantle" class="term-btn compact" type="button">100%拆除</button>
+              <button id="btn-overclock" class="term-btn compact overclock-btn" type="button" hidden>超频Lv.2</button>
+              <button id="btn-repair" class="term-btn compact repair-btn" type="button" hidden>修复+1</button>
+              <button id="btn-relocate" class="term-btn compact" type="button">换位</button>
+              <button id="btn-dismantle" class="term-btn compact" type="button">拆除</button>
               <button id="btn-cancel-select" class="term-btn compact" type="button">关闭</button>
             </div>
           </section>
@@ -396,8 +421,12 @@
           <!-- 4 种元素魔法塔建造栏 -->
           <section class="panel-box build-dock" aria-label="魔法塔建造栏">
             <div class="dock-header">
-              <span>魔导构筑 <span id="minimalist-tag" class="mini-buff" hidden>极简+45%</span></span>
-              <span id="dock-hint" class="dock-hint">同塔递增费 · 拆塔全额退费</span>
+              <span class="dock-title-group">
+                魔导构筑
+                <span id="dock-nodes" class="node-cap-badge">节点 0/7</span>
+                <span id="minimalist-tag" class="mini-buff" hidden>极简+40%</span>
+              </span>
+              <span id="dock-hint" class="dock-hint">点已建塔可超频 Lv.2</span>
             </div>
             <div id="tower-grid" class="tower-grid"></div>
           </section>
@@ -456,15 +485,15 @@
                   <button class="term-btn compact diff-btn" data-diff="nightmare" type="button">噩梦 · 蚀月</button>
                 </div>
               </div>
-              <div id="briefing-diff-desc" class="briefing-note">普通 · 星夜值守：4 安眠 · 0.8×星尘 · 同塔+15%费 · 双 Boss · 限 2 次回溯</div>
+              <div id="briefing-diff-desc" class="briefing-note">普通 · 星夜值守：4 安眠 · 上限 7 节点 · 初始 85◆ · 0.65×掉落 · 80%拆塔 · 同塔+25%</div>
               <ul class="briefing-points">
                 <li>
                   <span class="pt-badge">①</span>
-                  <div><strong>守住 10 波星夜</strong><span>普通/噩梦第 5、10 波有巨型 Boss 登场，过关解锁无尽星夜。</span></div>
+                  <div><strong>算力节点上限 & 守住 10 波</strong><span>简单无限 / 普通上限 7 座 / 噩梦上限 5 座；满载后可超频 Lv.2 或拆旧换新。</span></div>
                 </li>
                 <li>
                   <span class="pt-badge">②</span>
-                  <div><strong>软失败回溯微调</strong><span>安眠值归零可按剩余次数「回溯本波」，保留布阵与补丁调阵再战。</span></div>
+                  <div><strong>眠龙反击 & 回溯微调</strong><span>Boss 撞巢若仍有安眠值会触发眠龙怒啸反击并轰回起点；安眠归零可按次数回溯本波。</span></div>
                 </li>
               </ul>
             </section>
@@ -476,7 +505,7 @@
                 <div class="diagram-caption">距 ≤ 3 格自动连结地脉（每线+8%，上限4线+32%）· 棱镜沿地脉折射激光</div>
               </div>
               <div id="briefing-tower-legend" class="briefing-tower-legend"></div>
-              <div class="briefing-note">✦ 每座塔有 3 点结构耐久，受损可耗星尘修复；主动拆改 100% 退费，被 Boss 炸毁仅返 30% 残骸！</div>
+              <div class="briefing-note">✦ 点击已建塔可【超频 Lv.2】（1.5× 基础价，不占新节点，伤害+30% 且耐久升至 4 格回满）；拆塔返还简单 100% / 普通 80% / 噩梦 70%！</div>
             </section>
 
             <!-- PAGE 03：4 种机制魔物与双 Boss 图鉴 -->
@@ -491,9 +520,9 @@
             <section class="briefing-page" data-page="3" hidden>
               <div class="ui-legend-grid">
                 <div class="ui-legend-card">
-                  <span class="legend-key">◆ 星尘 & 同塔费</span>
+                  <span class="legend-key">◆ 星尘 & 超频 Lv.2</span>
                   <strong>精打细算构筑</strong>
-                  <p>净化魔物掉落星尘；普通/噩梦重复建同类塔递增费用，拆塔全额返还实付费用。</p>
+                  <p>同塔递增税（+10%/25%/35%），拆塔返还 100%/80%/70%；满塔后可超频 Lv.2 或花 25◆ 修复 1 耐久。</p>
                 </div>
                 <div class="ui-legend-card">
                   <span class="legend-key">暂停 / 1× / 2×</span>

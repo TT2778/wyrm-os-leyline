@@ -18,7 +18,7 @@ export const CANVAS_SIZE = GRID_SIZE * TILE_SIZE; // 208×208 逻辑像素
 export const NEST_COL = 6;
 export const NEST_ROW = 6;
 export const STANDARD_MAX_WAVES = 10;
-export const INITIAL_STARDUST = 95;
+export const INITIAL_STARDUST = 85;
 export const SAVE_STORAGE_KEY = 'wyrm_os_leyline_save_v4';
 export const LEGACY_SAVE_KEY_V3 = 'wyrm_os_leyline_save_v3';
 
@@ -31,16 +31,20 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyConfig> = {
     subtitle: '浅眠巡夜',
     badge: '[简]',
     maxSleep: 5,
+    maxNodes: Number.POSITIVE_INFINITY,
+    initialDust: 110,
+    refundRate: 1.0,
     dustMult: 1.0,
-    sameTowerMarkup: 0,
-    hpMult: 0.88,
+    sameTowerMarkup: 0.1,
+    hpMult: 0.97, // 较上版小怪血量 +10%
     maxRewinds: Number.POSITIVE_INFINITY,
     midBossEnabled: false,
     dualPressure: false,
     bossSkillCdMult: 1.2,
     bossNestSleepLoss: 1,
+    midBossHp: 450,
     eclipseBossHp: 1400,
-    desc: '5 安眠 · 标准经济 · 第 10 波 Boss (1400 HP) · 无限回溯',
+    desc: '5 安眠 · 无限节点 · 初始 110◆ · 100% 拆塔返还 · 同塔+10% · 终极 Boss 1400 HP',
   },
   normal: {
     id: 'normal',
@@ -48,16 +52,20 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyConfig> = {
     subtitle: '星夜值守',
     badge: '[普]',
     maxSleep: 4,
-    dustMult: 0.8,
-    sameTowerMarkup: 0.15,
-    hpMult: 1.24,
+    maxNodes: 7,
+    initialDust: 85,
+    refundRate: 0.8,
+    dustMult: 0.65,
+    sameTowerMarkup: 0.25,
+    hpMult: 1.46, // 较上版小怪血量 +18%
     maxRewinds: 2,
     midBossEnabled: true,
     dualPressure: false,
     bossSkillCdMult: 1.0,
     bossNestSleepLoss: 2,
-    eclipseBossHp: 2000,
-    desc: '4 安眠 · 0.8×星尘 · 同塔+15%费 · 双 Boss (2000 HP) · 限 2 次回溯',
+    midBossHp: 640, // 较上版 +10%
+    eclipseBossHp: 2100,
+    desc: '4 安眠 · 上限 7 节点 · 初始 85◆ · 0.65×掉落 · 80%拆塔 · 同塔+25% · 终极 Boss 2100 HP',
   },
   nightmare: {
     id: 'nightmare',
@@ -65,16 +73,20 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyConfig> = {
     subtitle: '蚀月警戒',
     badge: '[噩]',
     maxSleep: 3,
-    dustMult: 0.65,
-    sameTowerMarkup: 0.25,
-    hpMult: 1.62,
+    maxNodes: 5,
+    initialDust: 75,
+    refundRate: 0.7,
+    dustMult: 0.55,
+    sameTowerMarkup: 0.35,
+    hpMult: 2.03, // 较上版小怪血量 +25%
     maxRewinds: 1,
     midBossEnabled: true,
     dualPressure: true,
     bossSkillCdMult: 0.82,
     bossNestSleepLoss: 2,
-    eclipseBossHp: 3300,
-    desc: '3 安眠 · 0.65×星尘 · 同塔+25%费 · 高压双 Boss (3300 HP) · 限 1 次回溯',
+    midBossHp: 835, // 较上版 +10%
+    eclipseBossHp: 3400,
+    desc: '3 安眠 · 上限 5 节点 · 初始 75◆ · 0.55×掉落 · 70%拆塔 · 同塔+35% · 终极 Boss 3400 HP',
   },
 };
 
@@ -114,14 +126,14 @@ export const THEMES: Record<ThemeId, Palette> = {
 export const THEME_ORDER: ThemeId[] = ['amber', 'phosphor', 'twilight'];
 export const TOWER_ORDER: TowerType[] = ['ember', 'frost', 'gale', 'prism'];
 
-// 4 座魔法塔基础单次伤害温和回调 +18%（保留 4 线攻速上限 +32% 与校准后补丁）
+// 4 座魔法塔基础造价上调，强化前期选址与中后期超频 Lv.2 博弈
 export const TOWER_DEFS: Record<TowerType, TowerDef> = {
   ember: {
     type: 'ember',
     hotkey: '1',
     name: '萤火符塔',
     shortName: '萤火',
-    cost: 25,
+    cost: 35,
     range: 2.95,
     cooldown: 1.15,
     damage: 17,
@@ -133,21 +145,21 @@ export const TOWER_DEFS: Record<TowerType, TowerDef> = {
     hotkey: '2',
     name: '霜铃晶塔',
     shortName: '霜铃',
-    cost: 30,
+    cost: 45,
     range: 2.65,
     cooldown: 1.45,
     damage: 7,
     slowFactor: 0.5,
     slowDuration: 3.2,
-    bonusDust: 3,
-    desc: '冰环减速 · 净化+3◆',
+    bonusDust: 1,
+    desc: '冰环减速 · 净化+25%◆',
   },
   gale: {
     type: 'gale',
     hotkey: '3',
     name: '风铃回环',
     shortName: '风铃',
-    cost: 35,
+    cost: 50,
     range: 2.75,
     cooldown: 1.7,
     damage: 9,
@@ -159,7 +171,7 @@ export const TOWER_DEFS: Record<TowerType, TowerDef> = {
     hotkey: '4',
     name: '奥术棱镜',
     shortName: '棱镜',
-    cost: 40,
+    cost: 60,
     range: 3.05,
     cooldown: 1.35,
     damage: 14,

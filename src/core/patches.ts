@@ -114,7 +114,7 @@ export const PATCH_LIST: readonly PatchDef[] = [
     name: '寒风炼金',
     synergy: 'frost_gale',
     synergyLabel: '霜风流',
-    desc: '被风铃吹退的魔物若处于减速状态，额外掉落双倍星尘并刷新减速时长。',
+    desc: '被风铃吹退的魔物若处于减速状态，刷新减速时长并触发 1 次额外星尘掉落（每怪限 1 次）。',
     icon: [
       '....33....',
       '...3223...',
@@ -176,7 +176,7 @@ export const PATCH_LIST: readonly PatchDef[] = [
     name: '星尘喷泉',
     synergy: 'ember',
     synergyLabel: '萤火流',
-    desc: '萤火符塔净化魔物时有 30% 概率爆发 3 倍星尘掉落与璀璨星尘泉涌。',
+    desc: '萤火符塔净化魔物时有 20% 概率爆发 2 倍星尘掉落与璀璨星尘泉涌。',
     icon: [
       '.3..3..3..',
       '..2.3.2...',
@@ -238,7 +238,7 @@ export const PATCH_LIST: readonly PatchDef[] = [
     name: '极简协议',
     synergy: 'dragon_ops',
     synergyLabel: '龙息运营',
-    desc: '所有建塔费用降低 25%；当场上魔法塔总数 ≤ 6 座时，全塔伤害 +45%。',
+    desc: '节点上限 -1（最低 3），但全塔伤害 +40% 且建造与超频费用 -20%。',
     icon: [
       '.22222222.',
       '.2......2.',
@@ -297,6 +297,17 @@ export function getLeylineMaxDist(installed: readonly PatchId[]): number {
   return hasPatch(installed, 'leyline_overclock') ? 4.52 : 3.01;
 }
 
+export function getEffectiveNodeCap(
+  baseMaxNodes: number,
+  installed: readonly PatchId[]
+): number {
+  if (!Number.isFinite(baseMaxNodes)) return Number.POSITIVE_INFINITY;
+  if (hasPatch(installed, 'minimalist_protocol')) {
+    return Math.max(3, baseMaxNodes - 1);
+  }
+  return baseMaxNodes;
+}
+
 export function getEffectiveTowerCost(
   baseCost: number,
   installed: readonly PatchId[],
@@ -304,8 +315,17 @@ export function getEffectiveTowerCost(
   sameTowerMarkup = 0
 ): number {
   const scaled = baseCost * (1 + Math.max(0, sameTypeCount) * sameTowerMarkup);
-  const discounted = hasPatch(installed, 'minimalist_protocol') ? scaled * 0.75 : scaled;
+  const discounted = hasPatch(installed, 'minimalist_protocol') ? scaled * 0.8 : scaled;
   return Math.max(10, Math.round(discounted));
+}
+
+export function getEffectiveOverclockCost(
+  baseCost: number,
+  installed: readonly PatchId[]
+): number {
+  const raw = baseCost * 1.5;
+  const discounted = hasPatch(installed, 'minimalist_protocol') ? raw * 0.8 : raw;
+  return Math.max(15, Math.round(discounted));
 }
 
 export function getTowerSpeedMultiplier(
@@ -336,11 +356,11 @@ export function getTowerSpeedMultiplier(
 }
 
 export function getGlobalDamageMultiplier(
-  towerCount: number,
+  _towerCount: number,
   installed: readonly PatchId[]
 ): number {
-  if (hasPatch(installed, 'minimalist_protocol') && towerCount <= 6) {
-    return 1.45; // v4.3 极简协议：由 +100% 削弱为 +45%
+  if (hasPatch(installed, 'minimalist_protocol')) {
+    return 1.4; // v4.3 极简协议：节点上限 -1（最低 3），全塔伤害 +40%
   }
   return 1.0;
 }

@@ -10,7 +10,7 @@ export const BOSS_DEFS: Record<BossId, BossDef> = {
     name: '裂隙巨像',
     wave: 5,
     spriteSize: 24,
-    baseHp: 468, // 较上版回调约 -20%（普通难度 580 HP）
+    baseHp: 640, // 简单 450 / 普通 640 / 噩梦 835（由难度表 midBossHp 精确覆写）
     speed: 0.68,
     reward: 58,
     slowResist: 0.55, // 55% 减速抗性
@@ -25,7 +25,7 @@ export const BOSS_DEFS: Record<BossId, BossDef> = {
     name: '蚀月古龙·虚影',
     wave: 10,
     spriteSize: 32,
-    baseHp: 2000, // 简单 1400 / 普通 2000 / 噩梦 3300（由难度表精确覆写）
+    baseHp: 2100, // 简单 1400 / 普通 2100 / 噩梦 3400（由难度表 eclipseBossHp 精确覆写）
     speed: 0.6, // 较初版 +20%（二阶段狂暴再 +20%）
     reward: 130,
     slowResist: 0.55, // 55% 减速抗性（恢复霜铃减速战略价值）

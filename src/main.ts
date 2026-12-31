@@ -41,8 +41,11 @@ const battlefieldFrame = mustGet<HTMLElement>('battlefield-frame');
 const bossVignette = mustGet<HTMLElement>('boss-vignette');
 const wyrmHintPill = mustGet<HTMLButtonElement>('wyrm-hint-pill');
 const rebootHintPill = mustGet<HTMLElement>('reboot-hint-pill');
+const nodeCapToast = mustGet<HTMLElement>('node-cap-toast');
 const cursorCoord = mustGet<HTMLSpanElement>('cursor-coord');
 const bfStatus = mustGet<HTMLSpanElement>('bf-status');
+const bfNodes = mustGet<HTMLSpanElement>('bf-nodes');
+const dockNodes = mustGet<HTMLSpanElement>('dock-nodes');
 
 // Boss 顶部刻度血条 & 2.5s 警示横幅
 const bossHpBar = mustGet<HTMLElement>('boss-hp-bar');
@@ -77,6 +80,7 @@ const mDiffBadge = mustGet<HTMLElement>('m-diff-badge');
 const mSleepPips = mustGet<HTMLElement>('m-sleep-pips');
 const mWave = mustGet<HTMLElement>('m-wave');
 const mDust = mustGet<HTMLElement>('m-dust');
+const mNodes = mustGet<HTMLElement>('m-nodes');
 const mGuideBtn = mustGet<HTMLButtonElement>('m-guide-btn');
 const mThemeCycle = mustGet<HTMLButtonElement>('m-theme-cycle');
 const mSpeedBtn = mustGet<HTMLButtonElement>('m-speed-btn');
@@ -106,6 +110,7 @@ const inspectorBar = mustGet<HTMLElement>('inspector-bar');
 const inspName = mustGet<HTMLElement>('insp-name');
 const inspMeta = mustGet<HTMLElement>('insp-meta');
 const btnConfirmPreview = mustGet<HTMLButtonElement>('btn-confirm-preview');
+const btnOverclock = mustGet<HTMLButtonElement>('btn-overclock');
 const btnRepair = mustGet<HTMLButtonElement>('btn-repair');
 const btnRelocate = mustGet<HTMLButtonElement>('btn-relocate');
 const btnDismantle = mustGet<HTMLButtonElement>('btn-dismantle');
@@ -182,7 +187,7 @@ const bestiaryIconMap = new Map<EnemyType, HTMLImageElement>();
 
 const TOWER_TIPS: Record<TowerType, string> = {
   ember: '发射像素火球并小范围溅射，克制分裂星灵与高血重甲。',
-  frost: '周期释放像素冰环减速；减速魔物净化额外 +3◆ 星尘。',
+  frost: '周期释放像素冰环减速；减速魔物净化额外 +25% 星尘（至少 +1）。',
   gale: '发射柔和气旋沿路吹退 1.5 格，搭配霜铃形成循环净化区。',
   prism: '攻击沿已连结的地脉网络折射弹射，织成全屏激光网。',
 };
@@ -194,7 +199,7 @@ for (const type of TOWER_ORDER) {
   btn.className = 'tower-card';
   btn.dataset.tower = type;
   btn.dataset.tipTitle = `[${def.hotkey}] ${def.name}`;
-  btn.dataset.tip = `${TOWER_TIPS[type]}（普通/噩梦同类塔递增建费，拆塔全额退费）`;
+  btn.dataset.tip = `${TOWER_TIPS[type]}（同类塔递增建费，点已建塔可超频 Lv.2）`;
 
   const img = document.createElement('img');
   img.className = 'tower-icon';
@@ -493,6 +498,27 @@ function renderHud(snap: HudSnapshot): void {
   mDust.textContent = String(snap.stardust);
   dLinks.textContent = `${snap.linkCount}线`;
 
+  // 终端算力节点上限展示与接近/满载警示色
+  const finiteCap = Number.isFinite(snap.maxNodes);
+  const capLabel = finiteCap ? String(snap.maxNodes) : '∞';
+  const atCap = finiteCap && snap.towerCount >= snap.maxNodes;
+  const nearCap = !atCap && finiteCap && snap.towerCount >= snap.maxNodes - 1;
+  const nodeLabel = `节点 ${snap.towerCount}/${capLabel}`;
+  bfNodes.textContent = nodeLabel;
+  dockNodes.textContent = nodeLabel;
+  mNodes.textContent = `节${snap.towerCount}/${capLabel}`;
+  for (const el of [bfNodes, dockNodes, mNodes]) {
+    el.classList.toggle('near-cap', nearCap);
+    el.classList.toggle('at-cap', atCap);
+  }
+
+  if (snap.nodeCapToast && snap.phase === 'playing') {
+    nodeCapToast.hidden = false;
+    nodeCapToast.textContent = snap.nodeCapToast;
+  } else {
+    nodeCapToast.hidden = true;
+  }
+
   dCharge.textContent = `${snap.wyrmCharge}%`;
   dChargeBar.style.width = `${snap.wyrmCharge}%`;
   dChargeBar.classList.toggle('ready', snap.wyrmReady);
@@ -567,6 +593,7 @@ function renderHud(snap: HudSnapshot): void {
     costSpan.textContent = `${cost}◆`;
     card.classList.toggle('selected', snap.selectedBuildType === type);
     card.classList.toggle('unaffordable', snap.stardust < cost);
+    card.classList.toggle('at-cap', atCap);
   }
 
   if (guideStep === 1 && snap.towerCount >= 1) {
@@ -587,9 +614,12 @@ function renderHud(snap: HudSnapshot): void {
     const t = snap.selectedTower;
     const def = TOWER_DEFS[t.type];
     const damaged = t.hp < t.maxHp;
+    const canOverclock = t.level === 1;
     const effLinks = Math.min(4, t.linkCount);
+    const refundPct = Math.round(snap.refundRate * 100);
     const statusParts: string[] = [];
-    if (damaged) statusParts.push(`耐久 ${t.hp}/${t.maxHp}`);
+    if (t.level === 2) statusParts.push('★超频+30%伤');
+    if (damaged || t.level === 2) statusParts.push(`耐久 ${t.hp}/${t.maxHp}`);
     statusParts.push(
       t.linked ? `+${effLinks * 8}%速(${t.linkCount}线)` : '独立运行'
     );
@@ -599,25 +629,31 @@ function renderHud(snap: HudSnapshot): void {
 
     inspectorBar.hidden = false;
     btnConfirmPreview.hidden = true;
+    btnOverclock.hidden = !canOverclock;
+    if (canOverclock) {
+      btnOverclock.textContent = `超频Lv.2(${snap.selectedOverclockCost}◆)`;
+      btnOverclock.disabled = snap.stardust < snap.selectedOverclockCost;
+    }
     btnRepair.hidden = !damaged;
     if (damaged) {
-      btnRepair.textContent = `紧急修复(${snap.selectedRepairCost}◆)`;
+      btnRepair.textContent = `修复+1(${snap.selectedRepairCost}◆)`;
       btnRepair.disabled = snap.stardust < snap.selectedRepairCost;
     }
     btnRelocate.hidden = false;
     btnDismantle.hidden = false;
-    inspName.textContent = def.name;
+    inspName.textContent = `${def.name}${t.level === 2 ? ' ★Lv.2' : ' Lv.1'}`;
     inspMeta.textContent = statusParts.join(' · ');
     btnRelocate.classList.toggle('active', snap.relocatingTowerId === t.id);
     btnRelocate.textContent =
-      snap.relocatingTowerId === t.id ? '点目标格...' : '一键换位';
-    btnDismantle.textContent = `100%拆(+${t.costPaid}◆)`;
+      snap.relocatingTowerId === t.id ? '点目标格...' : '换位';
+    btnDismantle.textContent = `拆${refundPct}%(+${snap.selectedRefundAmount}◆)`;
   } else if (snap.previewCell && snap.selectedBuildType) {
     const def = TOWER_DEFS[snap.selectedBuildType];
     const cost = snap.towerCosts[snap.selectedBuildType];
     const coord = `[${COL_LABELS[snap.previewCell.col]}:${String(snap.previewCell.row + 1).padStart(2, '0')}]`;
     inspectorBar.hidden = false;
     btnConfirmPreview.hidden = false;
+    btnOverclock.hidden = true;
     btnRepair.hidden = true;
     btnRelocate.hidden = true;
     btnDismantle.hidden = true;
@@ -1001,6 +1037,10 @@ btnSummon.addEventListener('click', () => {
 });
 
 btnConfirmPreview.addEventListener('click', () => game.confirmPreviewBuild());
+btnOverclock.addEventListener('click', () => {
+  audio.unlock();
+  game.overclockSelectedTower();
+});
 btnRepair.addEventListener('click', () => {
   audio.unlock();
   game.repairSelectedTower();

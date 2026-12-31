@@ -51,6 +51,9 @@ export interface DifficultyConfig {
   subtitle: string;
   badge: string;
   maxSleep: number;
+  maxNodes: number; // 终端算力节点（塔）上限：简单 Infinity / 普通 7 / 噩梦 5
+  initialDust: number; // 开局初始星尘：简单 110 / 普通 85 / 噩梦 75
+  refundRate: number; // 拆塔返还比例：简单 1.0 / 普通 0.8 / 噩梦 0.7
   dustMult: number;
   sameTowerMarkup: number;
   hpMult: number;
@@ -59,7 +62,8 @@ export interface DifficultyConfig {
   dualPressure: boolean;
   bossSkillCdMult: number;
   bossNestSleepLoss: number;
-  eclipseBossHp: number;
+  midBossHp: number; // 第 5 波小 Boss 精确血量
+  eclipseBossHp: number; // 第 10 波终极 Boss 精确血量
   desc: string;
 }
 
@@ -136,10 +140,11 @@ export interface EnemyDef {
 export interface Tower {
   id: number;
   type: TowerType;
+  level: 1 | 2; // Lv.1 基础 / Lv.2 超频（伤害+30%、最大耐久 4 格）
   col: number;
   row: number;
   costPaid: number;
-  hp: number; // 结构耐久（默认 3/3）
+  hp: number; // 结构耐久（Lv.1 默认 3/3，Lv.2 为 4/4）
   maxHp: number;
   cooldownTimer: number;
   linked: boolean;
@@ -181,6 +186,7 @@ export interface Enemy {
   shieldCooldown: number;
   slowTimer: number;
   slowFactor: number;
+  alchemyTriggered: boolean; // v2.3 寒风炼金每怪一生最多触发 1 次额外掉落
   hitFlash: number;
   nudged: boolean;
   animPhase: number;
@@ -366,6 +372,7 @@ export interface WaveSnapshot {
   networkAttackCounter: number;
   towers: Array<{
     type: TowerType;
+    level?: 1 | 2;
     col: number;
     row: number;
     costPaid: number;
@@ -394,6 +401,7 @@ export interface MapSaveData {
   endlessMode: boolean;
   towers: Array<{
     type: TowerType;
+    level?: 1 | 2;
     col: number;
     row: number;
     costPaid?: number;
@@ -463,12 +471,17 @@ export interface HudSnapshot {
   standardMaxWaves: number;
   linkCount: number;
   towerCount: number;
+  maxNodes: number; // 当前生效节点上限（简单 Infinity / 普通 7 / 噩梦 5；极简协议 -1）
+  refundRate: number; // 当前难度拆塔返还比例（1.0 / 0.8 / 0.7）
   minimalistActive: boolean;
   speed: GameSpeed;
   autoWave: boolean;
   selectedBuildType: TowerType | null;
   selectedTower: Tower | null;
   selectedRepairCost: number;
+  selectedOverclockCost: number;
+  selectedRefundAmount: number;
+  nodeCapToast: string | null;
   relocatingTowerId: number | null;
   previewCell: GridPoint | null;
   previewLinkCount: number;
