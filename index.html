@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="amber" data-crt="on">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>眠龙终端 // WYRM_OS LEYLINE</title>
+  </head>
+  <body>
+    <div id="app" class="crt-shell">
+      <div class="crt-scanlines" aria-hidden="true"></div>
+      <div class="crt-vignette" aria-hidden="true"></div>
+      <div id="boss-vignette" class="boss-vignette" aria-hidden="true"></div>
+
+      <!-- 手机端顶部精简状态条（含紧凑难度标识，绝不换行挤压） -->
+      <header class="mobile-topbar">
+        <div class="mobile-metrics">
+          <span
+            id="m-diff-badge"
+            class="diff-pill"
+            data-tip-tap="true"
+            data-tip-title="当前值守难度"
+            data-tip="可在「设」抽屉或开局简报中切换简单/普通/噩梦三档难度。"
+          >
+            [普]
+          </span>
+          <span
+            class="metric-pill sleep-pill"
+            data-tip-tap="true"
+            data-tip-title="巨龙安眠值"
+            data-tip="漏怪触巢扣 1 点安眠值（蚀月古龙扣 2 点）；归零可按剩余次数「回溯本波」。"
+          >
+            <span id="m-sleep-pips" class="sleep-pips compact" aria-label="安眠值"></span>
+          </span>
+          <span
+            class="metric-pill"
+            data-tip-tap="true"
+            data-tip-title="波次进度"
+            data-tip="10 波黎明通关；普通/噩梦第 5、10 波有双 Boss，第 2/5/8 波后解锁 3 选 1 补丁。"
+          >
+            <strong id="m-wave">W1/10</strong>
+          </span>
+          <span
+            class="metric-pill"
+            data-tip-tap="true"
+            data-tip-title="◆ 星尘储备"
+            data-tip="建塔资源；普通/噩梦同类型塔每多建 1 座基础费递增，拆除 100% 退还实付费用。"
+          >
+            ◆<strong id="m-dust">95</strong>
+          </span>
+        </div>
+        <div class="mobile-quick-actions">
+          <button id="m-guide-btn" class="term-btn compact guide-trigger" type="button" title="值班指南">?</button>
+          <button id="m-theme-cycle" class="term-btn compact" type="button" title="切换配色">琥</button>
+          <button id="m-speed-btn" class="term-btn compact" type="button" title="切换速度">1×</button>
+          <button id="m-mute-btn" class="term-btn compact" type="button" title="静音">♪</button>
+          <button id="m-settings-btn" class="term-btn compact" type="button" title="终端设置">设</button>
+        </div>
+      </header>
+
+      <!-- 手机端折叠设置抽屉 -->
+      <section id="mobile-drawer" class="mobile-drawer" hidden>
+        <div class="drawer-row">
+          <span class="drawer-label">难度档位</span>
+          <div class="btn-group">
+            <button class="term-btn compact diff-btn" data-diff="easy" type="button">简单</button>
+            <button class="term-btn compact diff-btn" data-diff="normal" type="button">普通</button>
+            <button class="term-btn compact diff-btn" data-diff="nightmare" type="button">噩梦</button>
+          </div>
+        </div>
+        <div class="drawer-row">
+          <span class="drawer-label">荧光配色</span>
+          <div class="btn-group">
+            <button class="term-btn compact theme-btn" data-theme="amber" type="button">AMBER</button>
+            <button class="term-btn compact theme-btn" data-theme="phosphor" type="button">PHOS</button>
+            <button class="term-btn compact theme-btn" data-theme="twilight" type="button">TWIL</button>
+          </div>
+        </div>
+        <div class="drawer-row">
+          <span class="drawer-label">八音盒音量</span>
+          <input id="m-volume" class="term-range" type="range" min="0" max="100" value="55" />
+          <button id="m-crt-btn" class="term-btn compact" type="button">CRT:开</button>
+        </div>
+        <div class="drawer-row">
+          <span class="drawer-label">阵型与记录</span>
+          <div class="btn-group">
+            <button id="m-export-btn" class="term-btn compact" type="button">拓扑导出</button>
+            <button id="m-reset-btn" class="term-btn compact" type="button">重开本局</button>
+            <button id="m-drawer-close" class="term-btn compact" type="button">收起</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 主内容区 -->
+      <main class="terminal-workspace">
+        <!-- 左侧（手机居中）：正方形像素网格战场 -->
+        <section class="battlefield-panel">
+          <div id="battlefield-frame" class="battlefield-frame">
+            <div class="frame-corner tl" aria-hidden="true"></div>
+            <div class="frame-corner tr" aria-hidden="true"></div>
+            <div class="frame-corner bl" aria-hidden="true"></div>
+            <div class="frame-corner br" aria-hidden="true"></div>
+
+            <!-- 地图选择器 + 桌面三档难度切换 + 战场状态 -->
+            <div class="battlefield-header">
+              <div class="map-switcher" role="group" aria-label="地形切换">
+                <button
+                  class="term-btn compact map-btn"
+                  data-map="ring_nest"
+                  type="button"
+                  data-tip-title="01 环形龙巢"
+                  data-tip="双入口绕行圣环，最易围出闭合地脉网；按「地图×难度」独立存档。"
+                >
+                  01 环形
+                </button>
+                <button
+                  class="term-btn compact map-btn"
+                  data-map="twin_spiral"
+                  type="button"
+                  data-tip-title="02 双翼螺旋"
+                  data-tip="180°对称双 S 星路，中路夹道可同时覆盖两段路径，适合交叉火力。"
+                >
+                  02 螺旋
+                </button>
+                <button
+                  class="term-btn compact map-btn"
+                  data-map="astral_corridor"
+                  type="button"
+                  data-tip-title="03 星界回廊"
+                  data-tip="45 格超长蜿蜒单廊，霜铃减速 + 风铃吹退与棱镜折射的绝佳试验场。"
+                >
+                  03 回廊
+                </button>
+              </div>
+
+              <div class="diff-switcher desktop-diff-switcher" role="group" aria-label="难度切换">
+                <button
+                  class="term-btn compact diff-btn"
+                  data-diff="easy"
+                  type="button"
+                  data-tip-title="简单 · 浅眠巡夜"
+                  data-tip="5 点安眠值、基础经济、仅第 10 波温和版 Boss、无限次回溯本波。"
+                >
+                  简单
+                </button>
+                <button
+                  class="term-btn compact diff-btn"
+                  data-diff="normal"
+                  type="button"
+                  data-tip-title="普通 · 星夜值守（默认）"
+                  data-tip="4 点安眠值、0.8×星尘、同塔递增费 +15%、全机制怪与第 5/10 波双 Boss、限 2 次回溯。"
+                >
+                  普通
+                </button>
+                <button
+                  class="term-btn compact diff-btn"
+                  data-diff="nightmare"
+                  type="button"
+                  data-tip-title="噩梦 · 蚀月警戒"
+                  data-tip="3 点安眠值、0.65×星尘、同塔+25%费、双路高压+强化双 Boss、限 1 次回溯，通关授【蚀月徽章】。"
+                >
+                  噩梦
+                </button>
+              </div>
+
+              <span id="bf-status" class="bf-status">波次 01/10 · 0线</span>
+            </div>
+
+            <!-- 首局 3 步非阻塞微引导条 -->
+            <div id="guide-bar" class="guide-bar" hidden>
+              <span id="guide-text" class="guide-text">引导 1/3：选中下方任意一座魔法塔，点击网格高亮空位完成建造</span>
+              <button id="guide-close" class="guide-close" type="button" aria-label="关闭新手引导">×</button>
+            </div>
+
+            <!-- 顶部独立停靠 CRT 刻度 Boss 血条（位于画布上方，绝不遮挡顶部刷怪传送门） -->
+            <div id="boss-hp-bar" class="boss-hp-bar" hidden>
+              <div class="boss-hp-head">
+                <span id="boss-hp-name" class="boss-hp-name">[ERR_05] 裂隙巨像</span>
+                <span class="boss-hp-meta">
+                  <span id="boss-hp-enrage" class="boss-enrage-tag" hidden>狂暴二阶</span>
+                  <span id="boss-hp-shield" class="boss-shield-tag" hidden>◈ 护盾</span>
+                  <strong id="boss-hp-nums">585/585</strong>
+                </span>
+              </div>
+              <div class="boss-hp-track">
+                <div id="boss-hp-lag" class="boss-hp-lag"></div>
+                <div id="boss-hp-fill" class="boss-hp-fill"></div>
+                <div id="boss-hp-notch" class="boss-hp-notch" title="阶段狂暴触发刻度"></div>
+              </div>
+            </div>
+
+            <div class="canvas-stage" id="canvas-stage">
+              <canvas
+                id="game-canvas"
+                width="208"
+                height="208"
+                aria-label="眠龙终端像素战场"
+              ></canvas>
+
+              <!-- 2.5s 高燃 CRT Boss 登场告警横幅 + 上下滚动斜向斑马警戒条（非阻塞） -->
+              <div id="boss-warning-overlay" class="boss-warning-overlay" hidden>
+                <div class="hazard-stripe top" aria-hidden="true"></div>
+                <div class="boss-warn-card">
+                  <div class="boss-warn-kicker">⚠ WARNING // 高能异常体侵入</div>
+                  <div class="boss-warn-main">
+                    <img id="boss-warn-icon" class="boss-warn-icon" alt="Boss剪影" width="32" height="32" />
+                    <div class="boss-warn-text">
+                      <strong id="boss-warn-name">[CRITICAL_10] 蚀月古龙·虚影</strong>
+                      <span id="boss-warn-tip">60%血干扰魔导塔 · 点击受扰塔手动重启</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="hazard-stripe bottom" aria-hidden="true"></div>
+              </div>
+
+              <!-- 塔被瘫痪时的手动抢修提示 -->
+              <div id="reboot-hint-pill" class="reboot-hint-pill" hidden>
+                ⚡ 魔导塔瘫痪！点击红框塔手动重启 (-75%时间)
+              </div>
+
+              <button id="wyrm-hint-pill" class="wyrm-hint-pill" type="button" hidden>
+                ✦ 眠龙充能已满 · 轻触巨龙眯眼吐息 ✦
+              </button>
+            </div>
+
+            <div class="battlefield-footer">
+              <span id="cursor-coord">坐标 [--:--] · 静谧待命</span>
+              <span class="desktop-only-hint">[1-4]选塔 [右键/ESC]取消 [SPACE]暂停</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 右侧（手机底部）：终端控制面板 -->
+        <aside class="sidebar-panel">
+          <!-- 桌面端顶栏：标题 + 难度微标 + ?指南 + 3套荧光配色 + CRT -->
+          <div class="desktop-header">
+            <div class="brand-block">
+              <div class="brand-title-row">
+                <h1 class="brand-title">眠龙终端</h1>
+                <span
+                  id="d-diff-badge"
+                  class="diff-pill"
+                  data-tip-title="当前值守难度"
+                  data-tip="可在战场上方随时切换简单/普通/噩梦，按「地图×难度」独立保存记录。"
+                >
+                  [普]
+                </span>
+              </div>
+              <span class="brand-sub">WYRM_OS // LEYLINE</span>
+            </div>
+            <div class="theme-switcher" role="group" aria-label="指南、荧光配色与CRT开关">
+              <button
+                id="d-guide-btn"
+                class="term-btn compact guide-trigger"
+                type="button"
+                data-tip-title="值班简报与魔物图鉴"
+                data-tip="查看 4 页图文指南（含 4 种机制魔物与双 Boss 应对说明）。"
+              >
+                ? 指南
+              </button>
+              <button
+                class="term-btn compact theme-btn"
+                data-theme="amber"
+                type="button"
+                data-tip-title="AMBER 暖琥珀金"
+                data-tip="默认护眼暖琥珀 CRT 配色。"
+              >
+                AMBER
+              </button>
+              <button
+                class="term-btn compact theme-btn"
+                data-theme="phosphor"
+                type="button"
+                data-tip-title="PHOSPHOR 秘银绿"
+                data-tip="经典复古终端绿配色。"
+              >
+                PHOS
+              </button>
+              <button
+                class="term-btn compact theme-btn"
+                data-theme="twilight"
+                type="button"
+                data-tip-title="TWILIGHT 暮色星蓝"
+                data-tip="暮色深蓝 + 青蓝荧光 + 暖金星光双色点缀。"
+              >
+                TWIL
+              </button>
+              <button
+                id="d-crt-btn"
+                class="term-btn compact"
+                type="button"
+                data-tip-title="CRT 氛围滤镜"
+                data-tip="一键开关扫描线、边角微暗角与轻量荧光 Bloom。"
+              >
+                CRT:开
+              </button>
+            </div>
+          </div>
+
+          <!-- 桌面端核心指标网格 -->
+          <section class="panel-box desktop-metrics">
+            <div
+              class="metric-cell has-tip"
+              data-tip-title="巨龙安眠值"
+              data-tip="简单 5 / 普通 4 / 噩梦 3 点；触巢扣 1 点（蚀月古龙扣 2 点），归零触发失败并可按剩余次数回溯本波。"
+            >
+              <span class="metric-label">巨龙安眠值 <i class="tip-q">?</i></span>
+              <div class="sleep-row">
+                <span id="d-sleep-pips" class="sleep-pips" aria-label="巨龙安眠值"></span>
+                <strong id="d-sleep-text" class="metric-mini">4/4</strong>
+              </div>
+            </div>
+            <div
+              class="metric-cell has-tip"
+              data-tip-title="◆ 星尘储备 / 净化采集率"
+              data-tip="普通 0.8× / 噩梦 0.65× 星尘产出，同类型塔递增建费，拆塔 100% 退还实付费用；≥95% 采集率获印章。"
+            >
+              <span class="metric-label">星尘储备 / 采集率 <i class="tip-q">?</i></span>
+              <div class="dual-metric">
+                <strong id="d-dust" class="metric-value">◆ 95</strong>
+                <span id="d-rate" class="metric-sub-badge">100%</span>
+              </div>
+            </div>
+            <div
+              class="metric-cell has-tip"
+              data-tip-title="波次进度 / 地脉共振数"
+              data-tip="共 10 波星夜（普通/噩梦第 5、10 波双 Boss）；距 ≤3 格连结地脉，每线 +8% 攻速（单塔上限 4 线 +32%）。"
+            >
+              <span class="metric-label">波次进度 / 地脉 <i class="tip-q">?</i></span>
+              <div class="dual-metric">
+                <strong id="d-wave" class="metric-value sm">01/10</strong>
+                <span id="d-links" class="metric-sub-badge">0线</span>
+              </div>
+            </div>
+            <div
+              class="metric-cell has-tip"
+              data-tip-title="巨龙安眠充能"
+              data-tip="星尘微粒飞入龙巢积攒充能；满 100% 轻触中央巨龙清光小怪、净化全塔瘫痪与灼烧，并对 Boss 造成 12% 固定伤害。"
+            >
+              <span class="metric-label">安眠充能 <span id="d-overdrive" class="overdrive-tag" hidden>+60%速</span> <i class="tip-q">?</i></span>
+              <div class="charge-inline">
+                <div class="charge-bar-track">
+                  <div id="d-charge-bar" class="charge-bar-fill"></div>
+                </div>
+                <strong id="d-charge" class="metric-mini">0%</strong>
+              </div>
+            </div>
+          </section>
+
+          <!-- 节奏与速度控制 -->
+          <section class="panel-box rhythm-controls">
+            <div class="speed-group desktop-speed-group" role="group" aria-label="速度控制">
+              <button id="btn-pause" class="term-btn compact" data-speed="0" type="button" data-tip-title="暂停 [SPACE]" data-tip="随时暂停从容布阵或拆改。">暂停</button>
+              <button id="btn-1x" class="term-btn compact active" data-speed="1" type="button" data-tip-title="1× 节奏" data-tip="标准治愈节奏与五声音阶合奏。">1×</button>
+              <button id="btn-2x" class="term-btn compact" data-speed="2" type="button" data-tip-title="2× 挂机" data-tip="双倍速推进波次。">2×</button>
+            </div>
+            <button id="btn-auto-wave" class="term-btn compact active" type="button" data-tip-title="静谧循环" data-tip="开启后清完波次自动出下一波；关闭则手动唤雾。">静谧循环:开</button>
+            <button id="btn-summon" class="term-btn compact primary" type="button" data-tip-title="唤来星雾" data-tip="立即开启当前波次出怪。">唤来星雾</button>
+          </section>
+
+          <!-- 已装载魔导补丁徽章栏 -->
+          <section id="patch-shelf" class="panel-box patch-shelf">
+            <div class="patch-shelf-row">
+              <span
+                class="patch-shelf-label has-tip"
+                data-tip-tap="true"
+                data-tip-title="魔导热更新补丁"
+                data-tip="第 2/5/8 波结束（无尽每 3 波）弹出 3 选 1 流派补丁，点击已装徽章可随时复查。"
+              >
+                已装补丁<i class="tip-q">?</i>
+              </span>
+              <div id="patch-badges" class="patch-badges">
+                <span class="patch-empty">第2/5/8波后解锁热更新</span>
+              </div>
+            </div>
+            <div id="patch-tooltip" class="patch-tooltip" hidden></div>
+          </section>
+
+          <!-- 上下文操作条 -->
+          <section id="inspector-bar" class="panel-box inspector-bar" hidden>
+            <div class="inspector-info">
+              <strong id="insp-name">萤火符塔</strong>
+              <span id="insp-meta">谐波 +15% · 已连 2 线</span>
+            </div>
+            <div class="inspector-actions">
+              <button id="btn-confirm-preview" class="term-btn compact primary" type="button" hidden>确认构筑</button>
+              <button id="btn-repair" class="term-btn compact repair-btn" type="button" hidden>修复</button>
+              <button id="btn-relocate" class="term-btn compact" type="button">一键换位</button>
+              <button id="btn-dismantle" class="term-btn compact" type="button">100%拆除</button>
+              <button id="btn-cancel-select" class="term-btn compact" type="button">关闭</button>
+            </div>
+          </section>
+
+          <!-- 4 种元素魔法塔建造栏 -->
+          <section class="panel-box build-dock" aria-label="魔法塔建造栏">
+            <div class="dock-header">
+              <span>魔导构筑 <span id="minimalist-tag" class="mini-buff" hidden>极简+45%</span></span>
+              <span id="dock-hint" class="dock-hint">同塔递增费 · 拆塔全额退费</span>
+            </div>
+            <div id="tower-grid" class="tower-grid"></div>
+          </section>
+
+          <!-- 桌面端音频、拓扑导出与重置 -->
+          <section class="panel-box desktop-audio-bar">
+            <button id="d-mute-btn" class="term-btn compact" type="button" data-tip-title="五声音阶八音盒" data-tip="4 种魔法塔自动合奏 C 大调五声音阶。">♪ 八音盒:开</button>
+            <input id="d-volume" class="term-range" type="range" min="0" max="100" value="55" aria-label="音量" />
+            <button id="d-export-btn" class="term-btn compact" type="button" data-tip-title="导出阵型快照" data-tip="下载高清像素 PNG 拓扑截图并复制摘要。">拓扑导出</button>
+            <button id="d-reset-btn" class="term-btn compact" type="button" data-tip-title="重新值守今晚" data-tip="二次点击重置当前地图与难度进度。">重开</button>
+          </section>
+
+          <!-- 中文魔导日志 -->
+          <section id="log-panel" class="panel-box log-panel collapsed">
+            <button id="log-toggle" class="log-header" type="button" aria-expanded="false">
+              <span>SYS_LOG // 魔导记录</span>
+              <span id="log-toggle-text" class="mobile-only-chevron">展开 ▾</span>
+            </button>
+            <ul id="log-list" class="log-list" aria-live="polite"></ul>
+          </section>
+        </aside>
+      </main>
+
+      <!-- ============================================================
+           弹窗 0：开局「WYRM_OS 值班简报」4 页图文指南（含难度选择与新怪图鉴）
+           ============================================================ -->
+      <div id="briefing-modal" class="term-overlay" role="dialog" aria-modal="true" aria-labelledby="briefing-title" hidden>
+        <div id="briefing-box" class="term-modal briefing-modal-box">
+          <div class="briefing-top">
+            <div class="briefing-head-left">
+              <div class="modal-eyebrow">BOOT_BRIEFING // WYRM_OS 值班简报</div>
+              <h2 id="briefing-title" class="modal-title">01 · 核心目标与难度选择</h2>
+            </div>
+            <button id="btn-briefing-skip" class="term-btn compact" type="button">跳过</button>
+          </div>
+
+          <div class="briefing-tabs" role="tablist" aria-label="简报页签">
+            <button class="briefing-tab active" data-page="0" role="tab" aria-selected="true" type="button">01 核心</button>
+            <button class="briefing-tab" data-page="1" role="tab" aria-selected="false" type="button">02 四塔</button>
+            <button class="briefing-tab" data-page="2" role="tab" aria-selected="false" type="button">03 异常体</button>
+            <button class="briefing-tab" data-page="3" role="tab" aria-selected="false" type="button">04 界面</button>
+          </div>
+
+          <div id="briefing-viewport" class="briefing-viewport">
+            <!-- PAGE 01：核心目标与三档难度 -->
+            <section class="briefing-page" data-page="0">
+              <div class="briefing-diagram-box">
+                <canvas id="briefing-canvas-1" width="148" height="54" aria-label="沉睡巨龙与安眠值示意图"></canvas>
+                <div class="diagram-caption">中央眠龙 · 安眠值守护 · 100% 充能点击摸龙</div>
+              </div>
+              <div class="briefing-diff-row">
+                <span class="briefing-diff-label">值守难度：</span>
+                <div class="btn-group">
+                  <button class="term-btn compact diff-btn" data-diff="easy" type="button">简单 · 浅眠</button>
+                  <button class="term-btn compact diff-btn" data-diff="normal" type="button">普通 · 星夜</button>
+                  <button class="term-btn compact diff-btn" data-diff="nightmare" type="button">噩梦 · 蚀月</button>
+                </div>
+              </div>
+              <div id="briefing-diff-desc" class="briefing-note">普通 · 星夜值守：4 安眠 · 0.8×星尘 · 同塔+15%费 · 双 Boss · 限 2 次回溯</div>
+              <ul class="briefing-points">
+                <li>
+                  <span class="pt-badge">①</span>
+                  <div><strong>守住 10 波星夜</strong><span>普通/噩梦第 5、10 波有巨型 Boss 登场，过关解锁无尽星夜。</span></div>
+                </li>
+                <li>
+                  <span class="pt-badge">②</span>
+                  <div><strong>软失败回溯微调</strong><span>安眠值归零可按剩余次数「回溯本波」，保留布阵与补丁调阵再战。</span></div>
+                </li>
+              </ul>
+            </section>
+
+            <!-- PAGE 02：地脉连线与四座魔导塔 -->
+            <section class="briefing-page" data-page="1" hidden>
+              <div class="briefing-diagram-box">
+                <canvas id="briefing-canvas-2" width="168" height="56" aria-label="动态地脉连线与棱镜折射示意图"></canvas>
+                <div class="diagram-caption">距 ≤ 3 格自动连结地脉（每线+8%，上限4线+32%）· 棱镜沿地脉折射激光</div>
+              </div>
+              <div id="briefing-tower-legend" class="briefing-tower-legend"></div>
+              <div class="briefing-note">✦ 每座塔有 3 点结构耐久，受损可耗星尘修复；主动拆改 100% 退费，被 Boss 炸毁仅返 30% 残骸！</div>
+            </section>
+
+            <!-- PAGE 03：4 种机制魔物与双 Boss 图鉴 -->
+            <section class="briefing-page" data-page="2" hidden>
+              <div id="briefing-bestiary" class="briefing-tower-legend"></div>
+              <div class="briefing-note">
+                ⚠ 第 5 波 <strong>[ERR_05] 裂隙巨像</strong>（震地损塔+唤灵） · 第 10 波 <strong>[CRITICAL_10] 蚀月古龙·虚影</strong>（点名火球拆塔+裂隙招兵+50%血狂暴横扫；瘫痪红框塔点击可手动重启 -75% 时间！）
+              </div>
+            </section>
+
+            <!-- PAGE 04：终端界面与魔导热更新 -->
+            <section class="briefing-page" data-page="3" hidden>
+              <div class="ui-legend-grid">
+                <div class="ui-legend-card">
+                  <span class="legend-key">◆ 星尘 & 同塔费</span>
+                  <strong>精打细算构筑</strong>
+                  <p>净化魔物掉落星尘；普通/噩梦重复建同类塔递增费用，拆塔全额返还实付费用。</p>
+                </div>
+                <div class="ui-legend-card">
+                  <span class="legend-key">暂停 / 1× / 2×</span>
+                  <strong>随时从容调阵</strong>
+                  <p>Boss 预警期间也可随时布阵、换位或手动重启被瘫痪的魔导塔。</p>
+                </div>
+                <div class="ui-legend-card">
+                  <span class="legend-key">第 2/5/8 波热更新</span>
+                  <strong>3 选 1 魔导补丁</strong>
+                  <p>过波弹出流派补丁（含 1 次免费刷新），用高协同组合击溃双 Boss。</p>
+                </div>
+                <div class="ui-legend-card">
+                  <span class="legend-key">难度 / 主题 / 地图</span>
+                  <strong>独立星图档案</strong>
+                  <p>按「地图×难度」独立记录最少塔数印章与无尽最高波次；噩梦通关授【蚀月徽章】。</p>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="briefing-footer">
+            <label class="briefing-checkbox">
+              <input id="briefing-dont-show" type="checkbox" />
+              <span>下次启动不再自动显示</span>
+            </label>
+            <div class="briefing-nav">
+              <button id="btn-briefing-prev" class="term-btn compact" type="button">上一步</button>
+              <button id="btn-briefing-next" class="term-btn compact" type="button">下一步</button>
+              <button id="btn-briefing-start" class="term-btn primary" type="button">开始今晚值守</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 弹窗 1：3 选 1 魔导热更新补丁 -->
+      <div id="patch-modal" class="term-overlay" role="dialog" aria-modal="true" aria-labelledby="patch-modal-title" hidden>
+        <div class="term-modal patch-modal-box">
+          <div class="modal-head">
+            <div>
+              <div class="modal-eyebrow">HOTFIX_PROTOCOL // 魔导系统热更新</div>
+              <h2 id="patch-modal-title" class="modal-title">选择 1 项魔导补丁写入地脉核心</h2>
+            </div>
+            <button id="btn-patch-reroll" class="term-btn compact" type="button">刷新协议 (1)</button>
+          </div>
+          <div id="patch-cards" class="patch-cards-grid"></div>
+        </div>
+      </div>
+
+      <!-- 弹窗 2：龙元素像素「败」字终端告警画面 -->
+      <div id="defeat-modal" class="term-overlay defeat-overlay" role="dialog" aria-modal="true" aria-labelledby="defeat-title" hidden>
+        <div id="defeat-box" class="term-modal defeat-modal-box">
+          <div class="defeat-stage">
+            <canvas id="defeat-canvas" width="96" height="64" aria-label="龙化像素败字告警"></canvas>
+          </div>
+          <div id="defeat-title" class="defeat-subtitle">SHIFT INTERRUPTED // 巨龙被吵醒了</div>
+          <div id="defeat-stats" class="defeat-stats"></div>
+          <div id="defeat-patches" class="modal-patch-list"></div>
+          <div class="modal-diff-row">
+            <span>切换难度重开：</span>
+            <button class="term-btn compact diff-btn" data-diff="easy" type="button">简单</button>
+            <button class="term-btn compact diff-btn" data-diff="normal" type="button">普通</button>
+            <button class="term-btn compact diff-btn" data-diff="nightmare" type="button">噩梦</button>
+          </div>
+          <div class="modal-actions">
+            <button id="btn-defeat-rewind" class="term-btn primary" type="button">回溯本波 · 微调阵型</button>
+            <button id="btn-defeat-restart" class="term-btn" type="button">重新值守今晚</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 弹窗 3：DAWN REACHED // 黎明值守完成审计报告 -->
+      <div id="victory-modal" class="term-overlay" role="dialog" aria-modal="true" aria-labelledby="victory-title" hidden>
+        <div class="term-modal victory-modal-box">
+          <div class="modal-eyebrow">DAWN REACHED // 黎明值守完成</div>
+          <h2 id="victory-title" class="modal-title">10 波星夜圆满结束 · 眠龙安然入晓</h2>
+          <div id="victory-stats" class="victory-stats"></div>
+          <div id="victory-seals" class="victory-seals"></div>
+          <div id="victory-records" class="victory-records"></div>
+          <div class="modal-diff-row">
+            <span>挑战其他难度：</span>
+            <button class="term-btn compact diff-btn" data-diff="easy" type="button">简单</button>
+            <button class="term-btn compact diff-btn" data-diff="normal" type="button">普通</button>
+            <button class="term-btn compact diff-btn" data-diff="nightmare" type="button">噩梦</button>
+          </div>
+          <div class="modal-actions">
+            <button id="btn-victory-endless" class="term-btn primary" type="button">继续无尽星夜</button>
+            <button id="btn-victory-restart" class="term-btn" type="button">重新值守今晚</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 全局复古终端智能避让 Tooltip -->
+      <div id="term-tooltip" class="term-tooltip" role="tooltip" hidden>
+        <div class="tip-title"></div>
+        <div class="tip-body"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
