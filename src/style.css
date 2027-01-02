@@ -138,7 +138,7 @@ html[data-crt='off'] .metric-value {
   text-shadow: none;
 }
 
-/* 通用终端按钮 */
+/* 通用终端按钮（复古 CRT 像素微斜角与激活态手感反馈） */
 .term-btn {
   appearance: none;
   background: var(--l0-surface);
@@ -151,7 +151,32 @@ html[data-crt='off'] .metric-value {
   line-height: 1.2;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.06), inset -1px -1px 0 rgba(0, 0, 0, 0.35);
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 70ms ease;
+}
+
+.term-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.btn-1bit-icon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.btn-1bit-icon:not([src]),
+.btn-1bit-icon[src=''] {
+  display: none;
 }
 
 .term-btn:hover:not(:disabled) {
@@ -1693,8 +1718,10 @@ html[data-crt='off'] .metric-value {
   }
 
   .mobile-quick-actions .term-btn.compact {
-    padding: 3px 5px;
+    min-width: 24px;
+    padding: 4px 5px;
     font-size: 10.5px;
+    text-align: center;
   }
 
   .mobile-drawer {

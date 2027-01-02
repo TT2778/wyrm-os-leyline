@@ -1,3 +1,4 @@
+import { Kenney1BitTintAtlas, type Kenney1BitTileId } from './assets1bit';
 import { MusicBoxAudio } from './audio';
 import {
   BASE_TOWER_COSTS,
@@ -243,6 +244,15 @@ export class WyrmGame {
   private readonly atlas = new SpriteAtlasCache();
   // Boss 独立离屏缓存：恒定使用破色绯红紫黑调色盘，绝不与主题混色
   private readonly bossAtlas = new SpriteAtlasCache();
+  // Kenney 1-Bit CC0 离屏着色图集（实时映射到当前 CRT 主题色阶）
+  private readonly kenney1Bit = new Kenney1BitTintAtlas();
+  // 环境星界微尘（极低干扰、提升战场呼吸纵深感）
+  private readonly ambientDust = Array.from({ length: 14 }, (_, i) => ({
+    x: ((i * 37 + 19) % 196) + 6,
+    y: ((i * 53 + 11) % 196) + 6,
+    speedY: 2.2 + (i % 4) * 0.9,
+    phase: i * 1.17,
+  }));
 
   private theme: ThemeId = 'amber';
   private crtEnabled = true;
@@ -444,6 +454,10 @@ export class WyrmGame {
 
   public getPalette(): Palette {
     return THEMES[this.theme];
+  }
+
+  public get1BitAtlas(): Kenney1BitTintAtlas {
+    return this.kenney1Bit;
   }
 
   public getTheme(): ThemeId {
@@ -2980,6 +2994,10 @@ export class WyrmGame {
 
     enemy.hp -= finalDmg;
     enemy.hitFlash = 1;
+    // 强化受击打击感：轻盈像素火花，高伤/破甲时追加亮星屑
+    if (!this.prefersReducedMotion && this.particles.length < 95) {
+      this.spawnBurst(enemy.x, enemy.y, finalDmg >= 22 ? 4 : 2, finalDmg >= 24 ? 'spark' : 'dust');
+    }
 
     // Boss 50% 血量阶段变身触发
     if (enemy.bossId && !enemy.bossPhaseTriggered && enemy.hp > 0) {
@@ -3403,6 +3421,7 @@ export class WyrmGame {
     }
 
     this.renderGridAndPaths(ctx, p);
+    this.renderAmbientDust(ctx, p);
     this.renderGuideHighlights(ctx, p);
     this.renderFirePools(ctx, p);
     this.renderRiftPortals(ctx);
@@ -3417,46 +3436,84 @@ export class WyrmGame {
     ctx.restore();
   }
 
+  private renderAmbientDust(ctx: CanvasRenderingContext2D, p: Palette): void {
+    if (this.prefersReducedMotion) return;
+    for (const d of this.ambientDust) {
+      const y = (d.y - this.elapsed * d.speedY) % CANVAS_SIZE;
+      const wrappedY = y < 0 ? y + CANVAS_SIZE : y;
+      const x = d.x + Math.sin(this.elapsed * 0.8 + d.phase) * 3.5;
+      const twinkle = Math.sin(this.elapsed * 2.1 + d.phase);
+      if (twinkle < -0.35) continue;
+      ctx.fillStyle = twinkle > 0.65 ? p.l2 : p.l1;
+      ctx.fillRect(Math.round(x), Math.round(wrappedY), 1, 1);
+    }
+  }
+
   private renderGridAndPaths(ctx: CanvasRenderingContext2D, p: Palette): void {
+    const quietProps: Kenney1BitTileId[] = ['pebbleA', 'pebbleB', 'mossA', 'mossB', 'pineA', 'pineB', 'monolith'];
+    const mapSeed = this.activeMapId === 'ring_nest' ? 11 : this.activeMapId === 'twin_spiral' ? 29 : 47;
+
     for (let row = 0; row < GRID_SIZE; row++) {
       for (let col = 0; col < GRID_SIZE; col++) {
         const x = col * TILE_SIZE;
         const y = row * TILE_SIZE;
         if (isPathCell(this.activeMapId, col, row) && !isNestArea(col, row)) {
+          // 星界路径退居底层暗纹，与高亮地脉连线拉开清晰视觉层次
+          ctx.save();
+          ctx.globalAlpha = 0.52;
           ctx.fillStyle = p.l1;
           ctx.fillRect(x + 2, y + 2, 12, 1);
           ctx.fillRect(x + 2, y + 13, 12, 1);
           ctx.fillRect(x + 2, y + 2, 1, 12);
           ctx.fillRect(x + 13, y + 2, 1, 12);
           ctx.fillRect(x + 7, y + 7, 2, 2);
+          ctx.restore();
         } else if (isBuildableCell(this.activeMapId, col, row)) {
+          // 符文基座：清晰的微角标 + 中心低对比微点，强化可建造区域辨识
           ctx.fillStyle = p.l1;
-          ctx.fillRect(x + 2, y + 2, 2, 1);
-          ctx.fillRect(x + 2, y + 2, 1, 2);
-          ctx.fillRect(x + 12, y + 2, 2, 1);
-          ctx.fillRect(x + 13, y + 2, 1, 2);
-          ctx.fillRect(x + 2, y + 13, 2, 1);
-          ctx.fillRect(x + 2, y + 12, 1, 2);
-          ctx.fillRect(x + 12, y + 13, 2, 1);
-          ctx.fillRect(x + 13, y + 12, 1, 2);
+          ctx.fillRect(x + 2, y + 2, 3, 1);
+          ctx.fillRect(x + 2, y + 2, 1, 3);
+          ctx.fillRect(x + 11, y + 2, 3, 1);
+          ctx.fillRect(x + 13, y + 2, 1, 3);
+          ctx.fillRect(x + 2, y + 13, 3, 1);
+          ctx.fillRect(x + 2, y + 11, 1, 3);
+          ctx.fillRect(x + 11, y + 13, 3, 1);
+          ctx.fillRect(x + 13, y + 11, 1, 3);
+          ctx.fillRect(x + 7, y + 7, 2, 2);
         } else if (!isNestArea(col, row)) {
-          ctx.fillStyle = p.l1;
-          ctx.fillRect(x + 7, y + 7, 1, 1);
+          // 外围边缘静区：使用 Kenney 1-Bit CC0 离屏着色古松/石碑/星苔，打破纯黑留白单调感
+          const h = (col * 17 + row * 31 + mapSeed) % 19;
+          if (h < 7 && this.kenney1Bit.isLoaded()) {
+            const tileId = quietProps[h];
+            const alpha = tileId === 'pineA' || tileId === 'pineB' || tileId === 'monolith' ? 0.42 : 0.34;
+            this.kenney1Bit.drawTile(ctx, tileId, x, y, p.l1, alpha, TILE_SIZE);
+          } else {
+            ctx.fillStyle = p.l1;
+            ctx.fillRect(x + 7, y + 7, 1, 1);
+          }
         }
       }
     }
 
-    const dashStep = Math.floor(this.elapsed * 4);
+    const dashStep = Math.floor(this.elapsed * 3);
     for (const path of MAPS[this.activeMapId].paths) {
+      ctx.save();
+      ctx.globalAlpha = 0.42;
       for (let i = 0; i < path.length - 1; i++) {
         const a = path[i];
         const b = path[i + 1];
         drawPixelLine(ctx, this.tileCenterX(a.col), this.tileCenterY(a.row), this.tileCenterX(b.col), this.tileCenterY(b.row), p.l1, true, dashStep);
       }
+      ctx.restore();
+
       const entry = path[0];
       const ex = this.tileCenterX(entry.col);
       const ey = this.tileCenterY(entry.row);
-      const pulse = Math.sin(this.elapsed * 3) > 0;
+      const pulse = Math.sin(this.elapsed * 3.2) > 0;
+      // 刷怪传送门叠加 Kenney 1-Bit 符文十字环（随主题色着色）
+      if (this.kenney1Bit.isLoaded()) {
+        this.kenney1Bit.drawTile(ctx, 'arcaneCross', entry.col * TILE_SIZE, entry.row * TILE_SIZE, pulse ? p.l2 : p.l1, 0.72, TILE_SIZE);
+      }
       drawPixelCircle(ctx, ex, ey, pulse ? 5 : 4, pulse ? p.l2 : p.l1);
       ctx.fillStyle = p.l3;
       ctx.fillRect(Math.round(ex) - 1, Math.round(ey) - 1, 2, 2);
@@ -3650,17 +3707,23 @@ export class WyrmGame {
   }
 
   private renderLeylines(ctx: CanvasRenderingContext2D, p: Palette): void {
-    const dashStep = Math.floor(this.elapsed * 5);
     for (const edge of this.leylines) {
       const x1 = this.tileCenterX(edge.fromCol);
       const y1 = this.tileCenterY(edge.fromRow);
       const x2 = this.tileCenterX(edge.toCol);
       const y2 = this.tileCenterY(edge.toRow);
       const bright = edge.pulse > 0.25 || this.overdriveTimer > 0;
-      drawPixelLine(ctx, x1, y1, x2, y2, bright ? p.l3 : p.l2, !bright, dashStep);
+      // 双层实体发光地脉（暗底描边 + 明亮能量核心），与虚线路径/射程圈彻底分层
+      drawPixelLine(ctx, x1, y1, x2, y2, p.l0, false, 0, 3);
+      drawPixelLine(ctx, x1, y1, x2, y2, bright ? p.l3 : p.l2, false, 0, 1);
       if (!this.prefersReducedMotion) {
+        const mx = Math.round(x1 + (x2 - x1) * edge.moteOffset);
+        const my = Math.round(y1 + (y2 - y1) * edge.moteOffset);
+        const prevT = Math.max(0, edge.moteOffset - 0.08);
+        ctx.fillStyle = p.l2;
+        ctx.fillRect(Math.round(x1 + (x2 - x1) * prevT), Math.round(y1 + (y2 - y1) * prevT), 1, 1);
         ctx.fillStyle = p.l3;
-        ctx.fillRect(Math.round(x1 + (x2 - x1) * edge.moteOffset) - 1, Math.round(y1 + (y2 - y1) * edge.moteOffset) - 1, 2, 2);
+        ctx.fillRect(mx - 1, my - 1, 2, 2);
       }
     }
   }
@@ -3671,6 +3734,12 @@ export class WyrmGame {
     const ready = this.wyrmCharge >= 100;
     const maxSleep = this.getDiffConfig().maxSleep;
     const lowSleep = this.wyrmSleep <= Math.min(2, maxSleep - 1);
+
+    // 龙巢底层呼吸圣环（Kenney 1-Bit 符文圣环离屏着色）
+    if (this.kenney1Bit.isLoaded()) {
+      const auraAlpha = ready ? 0.55 : 0.26 + Math.sin(this.elapsed * 2.2) * 0.08;
+      this.kenney1Bit.drawTile(ctx, 'runeRing', cx - 16, cy - 16, ready ? p.l3 : p.l2, auraAlpha, 32);
+    }
 
     drawPixelCircle(ctx, cx, cy, 20, ready ? p.l3 : lowSleep ? p.alert : p.l1, true);
     drawPixelCircle(ctx, cx, cy, 15, ready || this.wyrmShimmer > 0.2 || this.overdriveTimer > 0 ? p.l2 : p.l1, false);
@@ -3738,6 +3807,9 @@ export class WyrmGame {
       const x = tower.col * TILE_SIZE;
       const y = tower.row * TILE_SIZE;
 
+      // 开火微后坐力 1px 弹跳 + 炮口闪点（提升射击打击感）
+      const recoilY = !this.prefersReducedMotion && tower.fireFlash > 0.62 && tower.paralyzeTimer <= 0 ? -1 : 0;
+
       // 超频 Lv.2 专属视觉：双层亮色符文底座 + 顶部右上角像素星标 ★
       if (tower.level === 2) {
         ctx.fillStyle = p.l2;
@@ -3748,11 +3820,16 @@ export class WyrmGame {
         ctx.fillRect(x + 14, y + 11, 1, 3);
       }
 
-      this.atlas.draw(ctx, key, matrix, x, y, p, {
+      this.atlas.draw(ctx, key, matrix, x, y + recoilY, p, {
         halo: true,
         flash: tower.fireFlash > 0.65 || tower.rebootFlash > 0.4 || tower.hitFlash > 0.4,
         alpha: tower.paralyzeTimer > 0 ? 0.58 : 1,
       });
+
+      if (tower.fireFlash > 0.72 && tower.paralyzeTimer <= 0) {
+        ctx.fillStyle = p.l3;
+        ctx.fillRect(x + 7, y + recoilY - 1, 2, 2);
+      }
 
       if (tower.level === 2) {
         // 顶部右上角极小像素 ★ 标记（暗底衬托，三套主题皆锐利可见）
@@ -3897,20 +3974,29 @@ export class WyrmGame {
       });
 
       if (e.slowTimer > 0) {
+        // 清晰冰晶菱形减速标记（3×3 像素冰晶）
+        const cx = Math.round(e.x);
+        const iy = y - 6;
+        ctx.fillStyle = p.l0;
+        ctx.fillRect(cx - 2, iy - 1, 5, 5);
         ctx.fillStyle = p.l3;
-        ctx.fillRect(x + 5, y - 4, 2, 1);
+        ctx.fillRect(cx, iy, 1, 3);
+        ctx.fillRect(cx - 1, iy + 1, 3, 1);
       }
 
       if (e.hp < e.maxHp) {
+        // 高对比度 4px 盒体血条（暗底描边 + 2px 亮色血芯，密集光效下依然清晰）
         const ratio = Math.max(0, e.hp / e.maxHp);
-        const barW = 10;
+        const barW = 12;
+        const barX = Math.round(e.x - barW / 2);
+        const barY = y - 4;
         const fillW = Math.max(1, Math.round(barW * ratio));
         ctx.fillStyle = p.l0;
-        ctx.fillRect(x + 1, y - 3, barW, 2);
+        ctx.fillRect(barX - 1, barY - 1, barW + 2, 4);
         ctx.fillStyle = p.l1;
-        ctx.fillRect(x + 1, y - 3, barW, 1);
-        ctx.fillStyle = e.type === 'beetle' ? p.l2 : p.l3;
-        ctx.fillRect(x + 1, y - 3, fillW, 1);
+        ctx.fillRect(barX, barY, barW, 2);
+        ctx.fillStyle = e.type === 'beetle' ? p.l2 : ratio <= 0.35 ? p.alert : p.l3;
+        ctx.fillRect(barX, barY, fillW, 2);
       }
     }
   }

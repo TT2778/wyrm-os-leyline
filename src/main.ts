@@ -95,6 +95,8 @@ const btn1x = mustGet<HTMLButtonElement>('btn-1x');
 const btn2x = mustGet<HTMLButtonElement>('btn-2x');
 const btnAutoWave = mustGet<HTMLButtonElement>('btn-auto-wave');
 const btnSummon = mustGet<HTMLButtonElement>('btn-summon');
+const btnSummonLabel = mustGet<HTMLSpanElement>('btn-summon-label');
+const icoSummon = mustGet<HTMLImageElement>('ico-summon');
 
 // 首局 3 步非阻塞微引导条
 const guideBar = mustGet<HTMLElement>('guide-bar');
@@ -111,7 +113,11 @@ const inspName = mustGet<HTMLElement>('insp-name');
 const inspMeta = mustGet<HTMLElement>('insp-meta');
 const btnConfirmPreview = mustGet<HTMLButtonElement>('btn-confirm-preview');
 const btnOverclock = mustGet<HTMLButtonElement>('btn-overclock');
+const btnOverclockLabel = mustGet<HTMLSpanElement>('btn-overclock-label');
+const icoOverclock = mustGet<HTMLImageElement>('ico-overclock');
 const btnRepair = mustGet<HTMLButtonElement>('btn-repair');
+const btnRepairLabel = mustGet<HTMLSpanElement>('btn-repair-label');
+const icoRepair = mustGet<HTMLImageElement>('ico-repair');
 const btnRelocate = mustGet<HTMLButtonElement>('btn-relocate');
 const btnDismantle = mustGet<HTMLButtonElement>('btn-dismantle');
 const btnCancelSelect = mustGet<HTMLButtonElement>('btn-cancel-select');
@@ -583,7 +589,7 @@ function renderHud(snap: HudSnapshot): void {
   btnAutoWave.textContent = snap.autoWave ? '静谧循环:开' : '静谧循环:关';
   btnAutoWave.classList.toggle('active', snap.autoWave);
   btnSummon.disabled = snap.waveActive || snap.phase !== 'playing';
-  btnSummon.textContent = snap.waveActive ? '星雾推进中' : '唤来星雾';
+  btnSummonLabel.textContent = snap.waveActive ? '星雾推进中' : '唤来星雾';
 
   for (const type of TOWER_ORDER) {
     const card = towerCardMap.get(type);
@@ -631,12 +637,12 @@ function renderHud(snap: HudSnapshot): void {
     btnConfirmPreview.hidden = true;
     btnOverclock.hidden = !canOverclock;
     if (canOverclock) {
-      btnOverclock.textContent = `超频Lv.2(${snap.selectedOverclockCost}◆)`;
+      btnOverclockLabel.textContent = `超频Lv.2(${snap.selectedOverclockCost}◆)`;
       btnOverclock.disabled = snap.stardust < snap.selectedOverclockCost;
     }
     btnRepair.hidden = !damaged;
     if (damaged) {
-      btnRepair.textContent = `修复+1(${snap.selectedRepairCost}◆)`;
+      btnRepairLabel.textContent = `修复+1(${snap.selectedRepairCost}◆)`;
       btnRepair.disabled = snap.stardust < snap.selectedRepairCost;
     }
     btnRelocate.hidden = false;
@@ -862,7 +868,17 @@ function syncThemeAndIcons(): void {
   if (lastBossWarnId) {
     bossWarnIcon.src = renderBossIconDataUrl(lastBossWarnId, palette);
   }
+
+  // Kenney 1-Bit CC0 离屏着色 UI 按钮图标（实时匹配当前 CRT 主题色阶）
+  const atlas1Bit = game.get1BitAtlas();
+  if (atlas1Bit.isLoaded()) {
+    icoSummon.src = atlas1Bit.getIconDataUrl('summonStars', palette.l3);
+    icoOverclock.src = atlas1Bit.getIconDataUrl('overclockGear', '#120E0A');
+    icoRepair.src = atlas1Bit.getIconDataUrl('repairPlus', '#FFF6F8');
+  }
 }
+
+game.get1BitAtlas().onReady(() => syncThemeAndIcons());
 
 function syncAudioUi(): void {
   const muted = audio.isMuted();
