@@ -89,3 +89,21 @@
 - 桌面端 `1280×720`：4 个地图按钮 + 3 个难度按钮单行齐平无溢出；`04 镜像裂谷` 东西双入口 `[A:03]` / `[M:11]` 对称出怪正常；选中 `[F:05]` 塔时 3 条直连地脉亮金高亮，`#inspector-bar` 两行间距 `5px` 零重叠；新补丁 `v3.4 余烬共振`、`v2.4 绝对零度` 徽章与悬停说明正常展示。
 - 手机竖屏 `390×844`：4 个地图按钮等宽单行排布（每键 `86px`），`scrollWidth <= 390`，`#inspector-bar` 两行零重叠。
 - 控制台报错：**0 Console Errors / 0 Uncaught Page Errors / 0 Failed Requests**。
+
+---
+
+## Follow-up Polish — 「静谧循环」首波防抢跑 + 单塔实时战绩审计
+
+### 1. 代码改动点
+- **首波防抢跑机制（[src/game.ts](src/game.ts)、[src/types.ts](src/types.ts)、[src/main.ts](src/main.ts)）**：
+  - 当第 1 波尚未放下首座魔法塔且未手动点过「唤来星雾」时，即使开启 `静谧循环:开` 也不会自动倒计时刷怪（状态栏显示 `波次 01/10 · 待布首塔`）；
+  - 放下第 1 座塔后自动给予 `2.4s` 柔和缓冲（方便顺手摆第 2 座连线塔），随后第 1–10 波正常自动静谧循环推进。
+- **单塔实时战绩审计（[src/types.ts](src/types.ts)、[src/game.ts](src/game.ts)、[index.html](index.html)、[src/style.css](src/style.css)、[src/main.ts](src/main.ts)）**：
+  - 为每座塔新增 `totalDamage`（累计实际有效输出，含溅射、火海、棱镜折射、冰晶碎裂、音爆）与 `kills`（累计净化数），并同步持久化至存档与波次回溯快照；
+  - 选中任意塔时在 `#inspector-bar` 右上角实时展示紧凑徽章 `伤 X · 净 Y`，悬停时底部坐标栏同步显示 `· 伤 X / 净 Y`。
+
+### 2. 构建与双端实机验收结论
+- `npm run build`：**PASS**（876ms，0 报错）。
+- 桌面端 `1280×720`：`?devWave=1&devDiff=normal` 静等 `4.2s` 保持 `波次 01/10 · 待布首塔` 与可点击 `唤来星雾`；放下首塔后自动开启第 1 波，实时战绩准确跳动（萤火 `伤 102 · 净 0`、霜铃 `伤 32 · 净 2`），底部悬停栏同步显示，三行检查栏零重叠。
+- 手机竖屏 `390×844`：`scrollWidth <= 390`，`#insp-name` / `#insp-audit` / `#insp-meta` / `.inspector-actions` 整齐排布零重叠。
+- 控制台报错：**0 Console Errors / 0 Uncaught Page Errors / 0 Failed Requests**。

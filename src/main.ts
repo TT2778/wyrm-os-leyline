@@ -110,6 +110,7 @@ const patchTooltip = mustGet<HTMLElement>('patch-tooltip');
 // 上下文操作条
 const inspectorBar = mustGet<HTMLElement>('inspector-bar');
 const inspName = mustGet<HTMLElement>('insp-name');
+const inspAudit = mustGet<HTMLElement>('insp-audit');
 const inspMeta = mustGet<HTMLElement>('insp-meta');
 const btnConfirmPreview = mustGet<HTMLButtonElement>('btn-confirm-preview');
 const btnOverclock = mustGet<HTMLButtonElement>('btn-overclock');
@@ -537,7 +538,9 @@ function renderHud(snap: HudSnapshot): void {
   if (snap.overdriveSec > 0) dOverdrive.textContent = `龙息+60% ${snap.overdriveSec}s`;
   minimalistTag.hidden = !snap.minimalistActive;
 
-  bfStatus.textContent = `波次 ${waveStr} · ${snap.linkCount}线`;
+  bfStatus.textContent = snap.waitingFirstTower
+    ? `波次 ${waveStr} · 待布首塔`
+    : `波次 ${waveStr} · ${snap.linkCount}线`;
   cursorCoord.textContent = snap.hoverText;
 
   // Boss 顶部独立刻度血条与全屏暗红脉冲暗角
@@ -650,6 +653,8 @@ function renderHud(snap: HudSnapshot): void {
     btnRelocate.hidden = false;
     btnDismantle.hidden = false;
     inspName.textContent = `${def.name}${t.level === 2 ? ' ★Lv.2' : ' Lv.1'}`;
+    inspAudit.hidden = false;
+    inspAudit.textContent = `伤 ${t.totalDamage.toLocaleString()} · 净 ${t.kills}`;
     inspMeta.textContent = statusParts.join(' · ');
     btnRelocate.classList.toggle('active', snap.relocatingTowerId === t.id);
     btnRelocate.textContent =
@@ -666,6 +671,7 @@ function renderHud(snap: HudSnapshot): void {
     btnRelocate.hidden = true;
     btnDismantle.hidden = true;
     inspName.textContent = `预览 ${def.shortName} ${coord}`;
+    inspAudit.hidden = true;
     inspMeta.textContent = `将连结 ${snap.previewLinkCount} 条地脉 · 耗 ${cost}◆`;
   } else {
     inspectorBar.hidden = true;

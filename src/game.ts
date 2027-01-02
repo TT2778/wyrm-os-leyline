@@ -316,6 +316,7 @@ export class WyrmGame {
   private externalPause = false;
   private guideStep: 0 | 1 | 2 | 3 = 0;
   private autoWave = true;
+  private firstWaveStarted = false;
   private spawnQueue: SpawnItem[] = [];
   private spawnCooldown = 0;
   private autoWaveTimer = 1.6;
@@ -373,6 +374,7 @@ export class WyrmGame {
         this.phase = 'playing';
         this.endlessMode = false;
         this.waveNumber = Math.floor(qWave);
+        this.firstWaveStarted = this.waveNumber > 1;
         this.wyrmSleep = diff.maxSleep;
         this.wyrmCharge = 0;
         this.waveActive = false;
@@ -562,6 +564,8 @@ export class WyrmGame {
         row: t.row,
         costPaid: t.costPaid,
         hp: t.hp,
+        totalDamage: t.totalDamage,
+        kills: t.kills,
       })),
     };
   }
@@ -645,9 +649,12 @@ export class WyrmGame {
           paralyzeTimer: 0,
           rebootFlash: 0,
           hitFlash: 0,
+          totalDamage: Math.max(0, Math.round(t.totalDamage ?? 0)),
+          kills: Math.max(0, Math.round(t.kills ?? 0)),
         };
       });
     this.peakTowers = Math.max(this.peakTowers, this.towers.length);
+    this.firstWaveStarted = this.waveNumber > 1 || this.towers.length > 0;
 
     if (clearRuntime) {
       this.clearRuntimeEntities();
@@ -682,6 +689,8 @@ export class WyrmGame {
         row: t.row,
         costPaid: t.costPaid,
         hp: t.hp,
+        totalDamage: t.totalDamage,
+        kills: t.kills,
       })),
     };
   }
@@ -737,6 +746,8 @@ export class WyrmGame {
         paralyzeTimer: 0,
         rebootFlash: 0,
         hitFlash: 0,
+        totalDamage: Math.max(0, Math.round(t.totalDamage ?? 0)),
+        kills: Math.max(0, Math.round(t.kills ?? 0)),
       };
     });
 
@@ -1129,6 +1140,7 @@ export class WyrmGame {
       }
     }
 
+    this.firstWaveStarted = true;
     this.waveActive = true;
     this.spawnCooldown = bossDef ? 1.5 : 0.12;
     if (!bossDef) this.audio.playUiBlip(true);
@@ -1516,9 +1528,15 @@ export class WyrmGame {
       paralyzeTimer: 0,
       rebootFlash: 0,
       hitFlash: 0,
+      totalDamage: 0,
+      kills: 0,
     };
     this.towers.push(tower);
     this.peakTowers = Math.max(this.peakTowers, this.towers.length);
+    // 首波防抢跑：放下第 1 座塔后给予 2.4s 缓冲（方便顺手摆第 2 座连线塔），再进入静谧自动波次
+    if (this.waveNumber === 1 && !this.waveActive && !this.firstWaveStarted && this.towers.length === 1) {
+      this.autoWaveTimer = Math.max(this.autoWaveTimer, 2.4);
+    }
     this.rebuildLeylines();
     this.spawnBurst(this.tileCenterX(col), this.tileCenterY(row), 7, 'spark');
     this.audio.playTowerNote(def.type, 0);
@@ -1784,6 +1802,10 @@ export class WyrmGame {
     }
 
     if (!this.waveActive && this.autoWave && this.enemies.length === 0) {
+      // 首波防抢跑：第 1 波尚未放下首座魔法塔且未手动唤雾前，不自动发怪，方便玩家从容布阵
+      if (this.waveNumber === 1 && !this.firstWaveStarted && this.towers.length === 0) {
+        return;
+      }
       this.autoWaveTimer -= dt;
       if (this.autoWaveTimer <= 0) {
         this.summonWave(false);
@@ -2701,7 +2723,7 @@ export class WyrmGame {
             enemy.slowTimer = Math.max(enemy.slowTimer, slow.duration);
             enemy.slowFactor = Math.min(enemy.slowFactor, slow.factor);
           }
-          this.damageEnemy(enemy, scaledDamage, 'frost');
+          this.damageEnemy(enemy, scaledDamage, 'frost', false, tower.id);
         }
         this.audio.playTowerNote('frost');
       } else if (tower.type === 'gale') {
@@ -2745,7 +2767,7 @@ export class WyrmGame {
         if (hitIds.has(e.id)) continue;
         if (pointToSegmentDist(e.x, e.y, x1, y1, x2, y2) <= 15) {
           hitIds.add(e.id);
-          this.damageEnemy(e, arcDamage, 'prism');
+          this.damageEnemy(e, arcDamage, 'prism', false, edge.fromTowerId ?? edge.toTowerId ?? undefined);
         }
       }
     }
@@ -2764,7 +2786,7 @@ export class WyrmGame {
     const oy = this.tileCenterY(origin.row);
 
     this.lasers.push({ x1: ox, y1: oy - 2, x2: primary.x, y2: primary.y, life: 0.28, maxLife: 0.28, bright: true });
-    this.damageEnemy(primary, baseDamage, 'prism');
+    this.damageEnemy(primary, baseDamage, 'prism', false, origin.id);
 
     const visitedTowers = new Set<number>([origin.id]);
     const hitEnemyIds = new Set<number>([primary.id]);
@@ -2804,7 +2826,7 @@ export class WyrmGame {
             rampPerBounce > 0
               ? Math.round(baseDamage * (1 + rampBonus))
               : Math.round(baseDamage * 0.74);
-          this.damageEnemy(relayTarget, hopDamage, 'prism');
+          this.damageEnemy(relayTarget, hopDamage, 'prism', false, origin.id);
         }
 
         if (bounceCount < maxBounces) queue.push({ tower: neighbor, depth: current.depth + 1 });
@@ -2919,7 +2941,7 @@ export class WyrmGame {
                 e.shield = 0;
                 this.audio.playShieldBreak();
               }
-              this.damageEnemy(e, p.damage, 'ember', Boolean(p.shieldBreaker));
+              this.damageEnemy(e, p.damage, 'ember', Boolean(p.shieldBreaker), p.fromTowerId);
             }
           }
 
@@ -2932,6 +2954,7 @@ export class WyrmGame {
               maxLife: 3.0,
               tickTimer: 0.25,
               damagePerTick: Math.round(4 * dmgMult),
+              fromTowerId: p.fromTowerId,
             });
           }
         } else if (p.kind === 'gale') {
@@ -2973,7 +2996,7 @@ export class WyrmGame {
                 }
               }
 
-              this.damageEnemy(e, totalGaleDmg, 'gale');
+              this.damageEnemy(e, totalGaleDmg, 'gale', false, p.fromTowerId);
             }
           }
         }
@@ -2994,7 +3017,7 @@ export class WyrmGame {
         pool.tickTimer = 0.35;
         for (const e of [...this.enemies]) {
           if (Math.hypot(e.x - pool.x, e.y - pool.y) <= pool.radius + (e.bossId ? 6 : 0)) {
-            this.damageEnemy(e, pool.damagePerTick, 'ember');
+            this.damageEnemy(e, pool.damagePerTick, 'ember', false, pool.fromTowerId);
           }
         }
       }
@@ -3006,7 +3029,8 @@ export class WyrmGame {
     enemy: Enemy,
     amount: number,
     sourceType: TowerType | 'wyrm',
-    ignoreShield = false
+    ignoreShield = false,
+    sourceTowerId?: number
   ): void {
     if (enemy.hp <= 0) return;
 
@@ -3030,8 +3054,18 @@ export class WyrmGame {
       finalDmg = Math.max(1, Math.round(finalDmg * 1.2));
     }
 
+    const prevHp = Math.max(0, enemy.hp);
     enemy.hp -= finalDmg;
     enemy.hitFlash = 1;
+    // 单塔实时战绩审计：累加实际有效输出与最后一击净化数
+    if (sourceTowerId !== undefined && sourceTowerId > 0) {
+      const srcTower = this.towers.find((t) => t.id === sourceTowerId);
+      if (srcTower) {
+        srcTower.totalDamage += Math.min(prevHp, finalDmg);
+        if (enemy.hp <= 0) srcTower.kills++;
+        if (this.selectedTowerId === srcTower.id) this.hudDirty = true;
+      }
+    }
     // 强化受击打击感：轻盈像素火花，高伤/破甲时追加亮星屑
     if (!this.prefersReducedMotion && this.particles.length < 95) {
       this.spawnBurst(enemy.x, enemy.y, finalDmg >= 22 ? 4 : 2, finalDmg >= 24 ? 'spark' : 'dust');
@@ -3092,7 +3126,7 @@ export class WyrmGame {
         this.rings.push({ x: enemy.x, y: enemy.y, radius: 2, maxRadius: shatterRadius, life: 0.35, maxLife: 0.35, tone: 'frost' });
         for (const other of [...this.enemies]) {
           if (Math.hypot(other.x - enemy.x, other.y - enemy.y) <= shatterRadius) {
-            this.damageEnemy(other, shatterDmg, 'frost');
+            this.damageEnemy(other, shatterDmg, 'frost', false, sourceTowerId);
           }
         }
       }
@@ -3361,7 +3395,8 @@ export class WyrmGame {
       const hpTag = tower.hp < tower.maxHp ? ` · 耐久 ${tower.hp}/${tower.maxHp}` : '';
       const debuff =
         tower.burnTimer > 0 ? ' · 灼烧(-40%速)' : tower.jamTimer > 0 ? ' · 干扰(-50%速)' : '';
-      return `${coord} ${def.name}${lvlTag}${hpTag} · ${tower.linked ? `+${effLinks * 8}%速(${tower.linkCount}线)` : '独立'}${debuff}`;
+      const auditTag = ` · 伤 ${tower.totalDamage.toLocaleString()} / 净 ${tower.kills}`;
+      return `${coord} ${def.name}${lvlTag}${hpTag} · ${tower.linked ? `+${effLinks * 8}%速(${tower.linkCount}线)` : '独立'}${debuff}${auditTag}`;
     }
     if (isPathCell(this.activeMapId, col, row)) return `${coord} 星界游荡路径`;
     if (isBuildableCell(this.activeMapId, col, row)) {
@@ -3406,6 +3441,8 @@ export class WyrmGame {
       overdriveSec: Math.ceil(this.overdriveTimer),
       waveNumber: this.waveNumber,
       waveActive: this.waveActive,
+      waitingFirstTower:
+        this.waveNumber === 1 && !this.waveActive && !this.firstWaveStarted && this.towers.length === 0,
       standardMaxWaves: STANDARD_MAX_WAVES,
       linkCount: this.leylines.length,
       towerCount: this.towers.length,

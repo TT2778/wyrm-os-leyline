@@ -161,6 +161,8 @@ export interface Tower {
   paralyzeTimer: number; // 过载瘫痪（无法开火，可点选手动重启）
   rebootFlash: number;
   hitFlash: number;
+  totalDamage: number; // 单塔累计有效输出伤害
+  kills: number; // 单塔累计净化魔物数
 }
 
 export interface Enemy {
@@ -270,6 +272,7 @@ export interface FirePool {
   maxLife: number;
   tickTimer: number;
   damagePerTick: number;
+  fromTowerId: number;
 }
 
 export interface RingEffect {
@@ -382,6 +385,8 @@ export interface WaveSnapshot {
     row: number;
     costPaid: number;
     hp: number;
+    totalDamage?: number;
+    kills?: number;
   }>;
 }
 
@@ -411,6 +416,8 @@ export interface MapSaveData {
     row: number;
     costPaid?: number;
     hp?: number;
+    totalDamage?: number;
+    kills?: number;
   }>;
 }
 
@@ -474,6 +481,7 @@ export interface HudSnapshot {
   overdriveSec: number;
   waveNumber: number;
   waveActive: boolean;
+  waitingFirstTower: boolean; // 首波防抢跑：第 1 波尚未放塔且未手动唤雾时为 true
   standardMaxWaves: number;
   linkCount: number;
   towerCount: number;

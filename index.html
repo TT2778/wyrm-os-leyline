@@ -412,10 +412,13 @@
             <div id="patch-tooltip" class="patch-tooltip" hidden></div>
           </section>
 
-          <!-- 上下文操作条 -->
+          <!-- 上下文操作条（含单塔实时战绩审计：累计伤害与净化数） -->
           <section id="inspector-bar" class="panel-box inspector-bar" hidden>
             <div class="inspector-info">
-              <strong id="insp-name">萤火符塔</strong>
+              <div class="inspector-head-row">
+                <strong id="insp-name">萤火符塔</strong>
+                <span id="insp-audit" class="insp-audit" hidden>伤 0 · 净 0</span>
+              </div>
               <span id="insp-meta">谐波 +15% · 已连 2 线</span>
             </div>
             <div class="inspector-actions">

@@ -1069,9 +1069,21 @@ html[data-crt='off'] .metric-value {
 }
 
 .inspector-bar[hidden] { display: none; }
-.inspector-info { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.inspector-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.inspector-head-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
 .inspector-info strong { color: var(--l3); font-size: 12.5px; white-space: nowrap; flex-shrink: 0; }
-.inspector-info span { font-size: 11px; color: var(--l2); opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.insp-audit {
+  font-size: 10.5px;
+  color: var(--l3);
+  background: var(--l0-surface);
+  border: 1px solid var(--l1);
+  border-radius: 2px;
+  padding: 1px 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.insp-audit[hidden] { display: none; }
+.inspector-info > span { font-size: 11px; color: var(--l2); opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .inspector-actions { display: flex; gap: 4px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; width: 100%; }
 .inspector-actions [hidden] { display: none; }
 .overclock-btn {
