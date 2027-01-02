@@ -90,6 +90,7 @@
         <div class="drawer-row">
           <span class="drawer-label">八音盒音量</span>
           <input id="m-volume" class="term-range" type="range" min="0" max="100" value="55" />
+          <button id="m-ambient-btn" class="term-btn compact" type="button">底噪:开</button>
           <button id="m-crt-btn" class="term-btn compact" type="button">CRT:开</button>
         </div>
         <div class="drawer-row">
@@ -431,11 +432,12 @@
             <div id="tower-grid" class="tower-grid"></div>
           </section>
 
-          <!-- 桌面端音频、拓扑导出与重置 -->
+          <!-- 桌面端音频、环境底噪、拓扑导出与重置 -->
           <section class="panel-box desktop-audio-bar">
-            <button id="d-mute-btn" class="term-btn compact" type="button" data-tip-title="五声音阶八音盒" data-tip="4 种魔法塔自动合奏 C 大调五声音阶。">♪ 八音盒:开</button>
+            <button id="d-mute-btn" class="term-btn compact" type="button" data-tip-title="五声音阶八音盒" data-tip="4 种魔法塔自动合奏 C 大调五声音阶，融合轻量 CC0 终端交互音效。">♪ 音:开</button>
             <input id="d-volume" class="term-range" type="range" min="0" max="100" value="55" aria-label="音量" />
-            <button id="d-export-btn" class="term-btn compact" type="button" data-tip-title="导出阵型快照" data-tip="下载高清像素 PNG 拓扑截图并复制摘要。">拓扑导出</button>
+            <button id="d-ambient-btn" class="term-btn compact" type="button" data-tip-title="CRT 暖粉底噪" data-tip="极轻柔复古终端环境暖粉噪与低频地脉嗡鸣，可随时一键开关。">底噪:开</button>
+            <button id="d-export-btn" class="term-btn compact" type="button" data-tip-title="导出阵型快照" data-tip="下载高清像素 PNG 拓扑截图并复制摘要。">导出</button>
             <button id="d-reset-btn" class="term-btn compact" type="button" data-tip-title="重新值守今晚" data-tip="二次点击重置当前地图与难度进度。">重开</button>
           </section>
 

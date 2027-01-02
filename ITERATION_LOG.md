@@ -30,3 +30,33 @@
 - 桌面端 `1280×720`（`AMBER / PHOS / TWIL` 三主题切换 + 第 3/4 波实战）：`kenney-1bit-mono.png` HTTP 200，1-Bit 地形纹样/圣环/按钮图标均随主题同色，实体地脉与路径彻底分层，减速冰晶与 4px 血条清晰可辨。
 - 手机竖屏 `390×844`：`scrollWidth <= 390`，21 个可见按钮 0 溢出、0 重叠。
 - 控制台报错：**0 Console Errors / 0 Uncaught Page Errors**。
+
+---
+
+## Iteration 2 — 方向 B：听觉与打击感 Juice 升级（Kenney CC0 轻量化音效融合 + CRT 暖粉底噪 + 微顿帧）
+
+### 1. 实机巡检发现的问题
+- 现有音效全靠纯振荡器合成，缺少机械按键、玻璃碎盾、超频确认与塔毁爆裂的真实物理纹理；
+- 缺少可自由开关的复古 CRT 终端微弱底噪/地脉嗡鸣氛围层；
+- 单塔超频 Lv.2 与破盾瞬间缺少微顿帧与微震反馈，手感偏平。
+
+### 2. 搜寻与同化的外部 CC0 素材
+- **来源**：Kenney `Interface Sounds`、`Impact Sounds`、`Sci-Fi Sounds`（https://kenney.nl/assets/category:Audio ）
+- **许可**：Creative Commons Zero (CC0 1.0 Public Domain)，随附 `public/assets/sfx/LICENSE_KENNEY_AUDIO_CC0.txt`
+- **本地路径与总增量**：`public/assets/sfx/` 共 9 个精选 `.ogg` 短采样（`ui_click`、`ui_deny`、`overclock_chime`、`mech_reboot`、`crystal_shimmer`、`shield_break`、`boss_bell`、`tower_break`、`energy_pulse`），**总计 109.3 KB**（远低于 3MB 增量上限）。
+- **混音同化方式**：通过独立 `sfxBus`（增益 `0.56`）汇入既有 `2500Hz` 柔和低通滤镜与 `DynamicsCompressorNode (-16dB, ratio 4)`，并配合每通道独立节流与音色音高微调，保证密集战斗绝不破音且绝不盖过 C 大调五声音阶八音盒。
+
+### 3. 代码改动点
+- 更新 [src/audio.ts](src/audio.ts)：
+  - 实现非阻塞异步采样预加载与优雅降级（离线/解码失败自动回退纯合成层）；
+  - 新增 `playTowerOverclock()`（升阶五声和弦 + 确认钟声 + 轻能量脉冲）、`playTowerRepair()`（机械继电器闭合 + 温暖五度）、`playNodeCapDeny()`，并增强破盾、重启、塔毁、龙巢反击与 Boss 警报的层次质感；
+  - 新增可一键开关的「CRT 暖粉底噪 + 110Hz 地脉低频嗡鸣」（`setAmbientEnabled`，遵守全局静音与音量滑块）。
+- 更新 [src/game.ts](src/game.ts)、[src/types.ts](src/types.ts)、[index.html](index.html)、[src/main.ts](src/main.ts)：
+  - 接入 `overclock`（`0.035s` 微顿帧 + 轻震动）、`repair`、`nodeCapDeny` 与破盾（`0.024s` 微顿帧）手感反馈；
+  - 在桌面音频栏与手机抽屉新增 `底噪:开/关` 按钮并持久化至 `localStorage`。
+
+### 4. 构建与双端实机验收结论
+- `npm run build`（`tsc --noEmit && vite build`）：**PASS**（855ms，0 报错）。
+- 桌面端 `1280×720`：全部 9 个 `./assets/sfx/*.ogg` 返回 HTTP `200`，`.desktop-audio-bar` 单行齐平无溢出，`底噪:开/关` 切换正常，第 5 波 2× 速实战 + 超频 Lv.2 流畅无卡顿。
+- 手机竖屏 `390×844`：展开 `#mobile-drawer` 后 `底噪:开/关`、`CRT:开` 与滑块单行对齐无重叠，`scrollWidth <= 390`。
+- 控制台报错：**0 Console Errors / 0 Uncaught Page Errors / 0 Failed Requests**。

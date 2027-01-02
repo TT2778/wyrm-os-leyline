@@ -834,7 +834,7 @@ export class WyrmGame {
     const msg = '[负载已满] 已达当前难度节点上限，请拆除旧塔或升级现有节点';
     this.nodeCapToastText = msg;
     this.nodeCapToastTimer = 2.8;
-    this.audio.playUiBlip(false);
+    this.audio.playNodeCapDeny();
     this.pushLog(msg, false, true);
     this.hudDirty = true;
     this.emitHud();
@@ -945,7 +945,9 @@ export class WyrmGame {
       text: 'LV2',
     });
     this.spawnBurst(tx, ty, 10, 'spark');
-    this.audio.playPatchInstall();
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.035);
+    this.bossScreenShake = Math.max(this.bossScreenShake, 0.09);
+    this.audio.playTowerOverclock();
     this.pushLog(
       `★ 「${TOWER_DEFS[tower.type].name}」已超频至 Lv.2（-${cost}◆ · 伤害+30% · 耐久 ${tower.hp}/${tower.maxHp}）`,
       true
@@ -978,7 +980,7 @@ export class WyrmGame {
     const ty = this.tileCenterY(tower.row);
     this.rings.push({ x: tx, y: ty, radius: 3, maxRadius: 13, life: 0.3, maxLife: 0.3, tone: 'arc' });
     this.spawnBurst(tx, ty, 6, 'spark');
-    this.audio.playTowerReboot();
+    this.audio.playTowerRepair();
     this.pushLog(
       `✦ 紧急修复「${TOWER_DEFS[tower.type].name}」耐久恢复 ${tower.hp}/${tower.maxHp}（-${cost}◆）`,
       true
@@ -2980,8 +2982,9 @@ export class WyrmGame {
     if (!ignoreShield && enemy.shield > 0) {
       enemy.shield--;
       enemy.hitFlash = 0.8;
+      this.hitstopTimer = Math.max(this.hitstopTimer, 0.024);
       this.rings.push({ x: enemy.x, y: enemy.y, radius: 3, maxRadius: 11, life: 0.28, maxLife: 0.28, tone: 'shield' });
-      this.spawnBurst(enemy.x, enemy.y, 5, 'spark');
+      this.spawnBurst(enemy.x, enemy.y, 6, 'spark');
       this.audio.playShieldBreak();
       return;
     }
@@ -4165,6 +4168,7 @@ export class WyrmGame {
         theme: this.theme,
         crtEnabled: this.crtEnabled,
         muted: this.audio.isMuted(),
+        ambientEnabled: this.audio.isAmbientEnabled(),
         volume: Math.round(this.audio.getVolume() * 100),
         maps: this.mapSaves,
         records: this.records,
@@ -4187,6 +4191,9 @@ export class WyrmGame {
           if (parsed.theme && parsed.theme in THEMES) this.theme = parsed.theme;
           if (typeof parsed.crtEnabled === 'boolean') this.crtEnabled = parsed.crtEnabled;
           if (typeof parsed.muted === 'boolean') this.audio.setMuted(parsed.muted);
+          if (typeof parsed.ambientEnabled === 'boolean') {
+            this.audio.setAmbientEnabled(parsed.ambientEnabled);
+          }
           if (typeof parsed.volume === 'number') this.audio.setVolume(parsed.volume / 100);
           if (parsed.maps && typeof parsed.maps === 'object') this.mapSaves = parsed.maps;
           if (parsed.records && typeof parsed.records === 'object') this.records = parsed.records;

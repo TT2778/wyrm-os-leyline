@@ -417,6 +417,7 @@ export interface SaveStateV4 {
   theme: ThemeId;
   crtEnabled: boolean;
   muted: boolean;
+  ambientEnabled?: boolean;
   volume: number;
   maps: Partial<Record<string, MapSaveData>>;
   records: Partial<Record<string, MapDifficultyRecord>>;

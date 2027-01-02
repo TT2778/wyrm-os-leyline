@@ -134,6 +134,8 @@ const dGuideBtn = mustGet<HTMLButtonElement>('d-guide-btn');
 const dCrtBtn = mustGet<HTMLButtonElement>('d-crt-btn');
 const mCrtBtn = mustGet<HTMLButtonElement>('m-crt-btn');
 const dMuteBtn = mustGet<HTMLButtonElement>('d-mute-btn');
+const dAmbientBtn = mustGet<HTMLButtonElement>('d-ambient-btn');
+const mAmbientBtn = mustGet<HTMLButtonElement>('m-ambient-btn');
 const dVolume = mustGet<HTMLInputElement>('d-volume');
 const mVolume = mustGet<HTMLInputElement>('m-volume');
 const dExportBtn = mustGet<HTMLButtonElement>('d-export-btn');
@@ -882,13 +884,18 @@ game.get1BitAtlas().onReady(() => syncThemeAndIcons());
 
 function syncAudioUi(): void {
   const muted = audio.isMuted();
+  const ambientOn = audio.isAmbientEnabled();
   const volPercent = String(Math.round(audio.getVolume() * 100));
   dVolume.value = volPercent;
   mVolume.value = volPercent;
-  dMuteBtn.textContent = muted ? '♪ 八音盒:关' : '♪ 八音盒:开';
+  dMuteBtn.textContent = muted ? '♪ 音:关' : '♪ 音:开';
   dMuteBtn.classList.toggle('active', !muted);
   mMuteBtn.textContent = muted ? '静' : '♪';
   mMuteBtn.classList.toggle('active', !muted);
+  dAmbientBtn.textContent = ambientOn ? '底噪:开' : '底噪:关';
+  dAmbientBtn.classList.toggle('active', ambientOn && !muted);
+  mAmbientBtn.textContent = ambientOn ? '底噪:开' : '底噪:关';
+  mAmbientBtn.classList.toggle('active', ambientOn && !muted);
 }
 
 syncThemeAndIcons();
@@ -1121,6 +1128,15 @@ const toggleMute = () => {
 };
 dMuteBtn.addEventListener('click', toggleMute);
 mMuteBtn.addEventListener('click', toggleMute);
+
+const toggleAmbient = () => {
+  audio.unlock();
+  audio.setAmbientEnabled(!audio.isAmbientEnabled());
+  game.saveState();
+  syncAudioUi();
+};
+dAmbientBtn.addEventListener('click', toggleAmbient);
+mAmbientBtn.addEventListener('click', toggleAmbient);
 
 const onVolumeInput = (e: Event) => {
   const input = e.target as HTMLInputElement;
