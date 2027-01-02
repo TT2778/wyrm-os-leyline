@@ -31,6 +31,7 @@ import {
   getGaleKnockbackTiles,
   getGlobalDamageMultiplier,
   getLeylineMaxDist,
+  getOverclockMatrixBonus,
   getPrismBounceParams,
   getTowerCostTable,
   getTowerSpeedMultiplier,
@@ -2595,7 +2596,11 @@ export class WyrmGame {
       tower.cooldownTimer -= dt;
 
       const def = TOWER_DEFS[tower.type];
-      const rangePx = def.range * TILE_SIZE;
+      const frostRangeMult =
+        tower.type === 'frost'
+          ? getFrostSlowParams(def.slowFactor ?? 0.5, def.slowDuration ?? 3.2, this.installedPatches).rangeMult
+          : 1;
+      const rangePx = def.range * frostRangeMult * TILE_SIZE;
       const tx = this.tileCenterX(tower.col);
       const ty = this.tileCenterY(tower.row);
 
@@ -2625,15 +2630,27 @@ export class WyrmGame {
         }
       }
 
-      // 超频 Lv.2 伤害 +30%
-      const scaledDamage = Math.round(def.damage * dmgMult * (tower.level === 2 ? 1.3 : 1));
+      // 超频 Lv.2 伤害 +30% + v1.4 过载矩阵相邻超频塔光环（每座 +12%，上限 +24%）
+      const matrixMult = getOverclockMatrixBonus(
+        tower.id,
+        this.towers,
+        this.leylines,
+        this.installedPatches
+      );
+      const scaledDamage = Math.round(
+        def.damage * dmgMult * (tower.level === 2 ? 1.3 : 1) * matrixMult
+      );
 
       if (tower.type === 'ember') {
+        tower.attackCounter = (tower.attackCounter ?? 0) + 1;
+        const resonanceShot =
+          hasPatch(this.installedPatches, 'ember_resonance') && tower.attackCounter % 3 === 0;
         const splashPx =
           getEmberSplashTiles(def.splashRadius ?? 0.9, this.installedPatches) * TILE_SIZE;
         const twin = hasPatch(this.installedPatches, 'twin_stars');
-        // v3.2 双星连珠：单颗 65% 伤害，双发合计 130%
-        const shotDmg = twin ? Math.max(1, Math.round(scaledDamage * 0.65)) : scaledDamage;
+        // v3.2 双星连珠：单颗 65% 伤害，双发合计 130%；v3.4 余烬共振第 3 击 180% 伤害并破盾
+        const baseShot = twin ? Math.max(1, Math.round(scaledDamage * 0.65)) : scaledDamage;
+        const shotDmg = resonanceShot ? Math.round(baseShot * 1.8) : baseShot;
 
         this.projectiles.push({
           id: this.nextId++,
@@ -2643,12 +2660,13 @@ export class WyrmGame {
           targetId: primary.id,
           targetX: primary.x,
           targetY: primary.y,
-          speed: 138,
+          speed: resonanceShot ? 162 : 138,
           damage: shotDmg,
-          splashRadius: splashPx,
+          splashRadius: resonanceShot ? splashPx * 1.15 : splashPx,
           knockbackTiles: 0,
           fromTowerId: tower.id,
           sourceType: 'ember',
+          shieldBreaker: resonanceShot,
         });
 
         if (twin) {
@@ -2661,15 +2679,16 @@ export class WyrmGame {
             targetId: second.id,
             targetX: second.x + (second.id === primary.id ? 4 : 0),
             targetY: second.y + (second.id === primary.id ? -3 : 0),
-            speed: 132,
+            speed: resonanceShot ? 156 : 132,
             damage: shotDmg,
             splashRadius: splashPx,
             knockbackTiles: 0,
             fromTowerId: tower.id,
             sourceType: 'ember',
+            shieldBreaker: resonanceShot,
           });
         }
-        this.audio.playTowerNote('ember', 0, twin);
+        this.audio.playTowerNote('ember', resonanceShot ? 2 : 0, twin || resonanceShot);
       } else if (tower.type === 'frost') {
         const slow = getFrostSlowParams(
           def.slowFactor ?? 0.5,
@@ -2884,11 +2903,23 @@ export class WyrmGame {
 
       if (dist <= step + 2) {
         if (p.kind === 'fireball') {
-          this.rings.push({ x: p.targetX, y: p.targetY, radius: 2, maxRadius: p.splashRadius, life: 0.28, maxLife: 0.28, tone: 'ember' });
-          this.spawnBurst(p.targetX, p.targetY, 5, 'spark');
+          this.rings.push({
+            x: p.targetX,
+            y: p.targetY,
+            radius: 2,
+            maxRadius: p.splashRadius,
+            life: p.shieldBreaker ? 0.36 : 0.28,
+            maxLife: p.shieldBreaker ? 0.36 : 0.28,
+            tone: p.shieldBreaker ? 'wyrm' : 'ember',
+          });
+          this.spawnBurst(p.targetX, p.targetY, p.shieldBreaker ? 9 : 5, 'spark');
           for (const e of [...this.enemies]) {
             if (Math.hypot(e.x - p.targetX, e.y - p.targetY) <= p.splashRadius + (e.bossId ? 6 : 0)) {
-              this.damageEnemy(e, p.damage, 'ember');
+              if (p.shieldBreaker && e.shield > 0) {
+                e.shield = 0;
+                this.audio.playShieldBreak();
+              }
+              this.damageEnemy(e, p.damage, 'ember', Boolean(p.shieldBreaker));
             }
           }
 
@@ -2993,6 +3024,10 @@ export class WyrmGame {
     let finalDmg = amount;
     if (!enemy.bossId && def.armorThreshold && amount < def.armorThreshold && sourceType !== 'wyrm') {
       finalDmg = Math.max(1, Math.round(amount * 0.5));
+    }
+    // v2.4 绝对零度：减速中的魔物承受的所有伤害 +20%
+    if (enemy.slowTimer > 0 && hasPatch(this.installedPatches, 'absolute_zero')) {
+      finalDmg = Math.max(1, Math.round(finalDmg * 1.2));
     }
 
     enemy.hp -= finalDmg;
@@ -3454,7 +3489,14 @@ export class WyrmGame {
 
   private renderGridAndPaths(ctx: CanvasRenderingContext2D, p: Palette): void {
     const quietProps: Kenney1BitTileId[] = ['pebbleA', 'pebbleB', 'mossA', 'mossB', 'pineA', 'pineB', 'monolith'];
-    const mapSeed = this.activeMapId === 'ring_nest' ? 11 : this.activeMapId === 'twin_spiral' ? 29 : 47;
+    const mapSeed =
+      this.activeMapId === 'ring_nest'
+        ? 11
+        : this.activeMapId === 'twin_spiral'
+          ? 29
+          : this.activeMapId === 'astral_corridor'
+            ? 47
+            : 73;
 
     for (let row = 0; row < GRID_SIZE; row++) {
       for (let col = 0; col < GRID_SIZE; col++) {
@@ -3646,7 +3688,16 @@ export class WyrmGame {
     if (this.selectedTowerId !== null) {
       const sel = this.towers.find((t) => t.id === this.selectedTowerId);
       if (sel) {
-        drawPixelCircle(ctx, this.tileCenterX(sel.col), this.tileCenterY(sel.row), TOWER_DEFS[sel.type].range * TILE_SIZE, p.l2, true);
+        const rangeMult =
+          sel.type === 'frost' && hasPatch(this.installedPatches, 'absolute_zero') ? 1.2 : 1;
+        drawPixelCircle(
+          ctx,
+          this.tileCenterX(sel.col),
+          this.tileCenterY(sel.row),
+          TOWER_DEFS[sel.type].range * rangeMult * TILE_SIZE,
+          p.l2,
+          true
+        );
         this.drawSelectionBrackets(ctx, sel.col, sel.row, p.l3);
       }
     }
@@ -3715,10 +3766,23 @@ export class WyrmGame {
       const y1 = this.tileCenterY(edge.fromRow);
       const x2 = this.tileCenterX(edge.toCol);
       const y2 = this.tileCenterY(edge.toRow);
-      const bright = edge.pulse > 0.25 || this.overdriveTimer > 0;
-      // 双层实体发光地脉（暗底描边 + 明亮能量核心），与虚线路径/射程圈彻底分层
+      const selectedLinked =
+        this.selectedTowerId !== null &&
+        (edge.fromTowerId === this.selectedTowerId || edge.toTowerId === this.selectedTowerId);
+      const bright = selectedLinked || edge.pulse > 0.25 || this.overdriveTimer > 0;
+      // 双层实体发光地脉（暗底描边 + 明亮能量核心），选中某塔时直连地脉亮金高亮
       drawPixelLine(ctx, x1, y1, x2, y2, p.l0, false, 0, 3);
-      drawPixelLine(ctx, x1, y1, x2, y2, bright ? p.l3 : p.l2, false, 0, 1);
+      drawPixelLine(
+        ctx,
+        x1,
+        y1,
+        x2,
+        y2,
+        selectedLinked ? '#FFE47A' : bright ? p.l3 : p.l2,
+        false,
+        0,
+        selectedLinked ? 2 : 1
+      );
       if (!this.prefersReducedMotion) {
         const mx = Math.round(x1 + (x2 - x1) * edge.moteOffset);
         const my = Math.round(y1 + (y2 - y1) * edge.moteOffset);

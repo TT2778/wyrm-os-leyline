@@ -1,5 +1,5 @@
 export type ThemeId = 'amber' | 'phosphor' | 'twilight';
-export type MapId = 'ring_nest' | 'twin_spiral' | 'astral_corridor';
+export type MapId = 'ring_nest' | 'twin_spiral' | 'astral_corridor' | 'mirror_rift';
 export type DifficultyId = 'easy' | 'normal' | 'nightmare';
 
 export interface Palette {
@@ -35,12 +35,15 @@ export type PatchId =
   | 'leyline_overclock'
   | 'infinite_prism'
   | 'resonant_arc'
+  | 'overclock_matrix'
   | 'frost_shatter'
   | 'gale_sonic'
   | 'frost_alchemy'
+  | 'absolute_zero'
   | 'dragonfire_sea'
   | 'twin_stars'
   | 'stardust_fountain'
+  | 'ember_resonance'
   | 'shallow_breath'
   | 'dragon_majesty'
   | 'minimalist_protocol';
@@ -147,6 +150,7 @@ export interface Tower {
   hp: number; // 结构耐久（Lv.1 默认 3/3，Lv.2 为 4/4）
   maxHp: number;
   cooldownTimer: number;
+  attackCounter?: number; // v3.4 余烬共振攻击计数
   linked: boolean;
   linkCount: number;
   fireFlash: number;
@@ -255,6 +259,7 @@ export interface Projectile {
   knockbackTiles: number;
   fromTowerId: number;
   sourceType: TowerType | 'wyrm' | 'boss';
+  shieldBreaker?: boolean; // v3.4 余烬共振炽金龙炎弹：直接击碎护盾
 }
 
 export interface FirePool {

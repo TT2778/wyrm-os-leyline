@@ -66,6 +66,26 @@ export const PATCH_LIST: readonly PatchDef[] = [
       '..........',
     ],
   },
+  {
+    id: 'overclock_matrix',
+    version: 'v1.4',
+    name: '过载矩阵',
+    synergy: 'leyline',
+    synergyLabel: '地脉流',
+    desc: '每座 Lv.2 超频塔为其地脉直连的友塔提供 +12% 伤害光环（单塔最多叠 2 层 +24%）。',
+    icon: [
+      '.3......3.',
+      '..2....2..',
+      '...3333...',
+      '..323323..',
+      '..330033..',
+      '..323323..',
+      '...3333...',
+      '..2....2..',
+      '.3......3.',
+      '..........',
+    ],
+  },
 
   // ==================== [霜风流] ====================
   {
@@ -128,6 +148,26 @@ export const PATCH_LIST: readonly PatchDef[] = [
       '..........',
     ],
   },
+  {
+    id: 'absolute_zero',
+    version: 'v2.4',
+    name: '绝对零度',
+    synergy: 'frost_gale',
+    synergyLabel: '霜风流',
+    desc: '霜铃冰环射程 +20%；处于减速中的魔物承受的所有伤害额外 +20%。',
+    icon: [
+      '....33....',
+      '.3..22..3.',
+      '..3.33.3..',
+      '...3223...',
+      '3232332323',
+      '...3223...',
+      '..3.33.3..',
+      '.3..22..3.',
+      '....33....',
+      '..........',
+    ],
+  },
 
   // ==================== [萤火流] ====================
   {
@@ -187,6 +227,26 @@ export const PATCH_LIST: readonly PatchDef[] = [
       '.2223222..',
       '.1222221..',
       '..11111...',
+      '..........',
+    ],
+  },
+  {
+    id: 'ember_resonance',
+    version: 'v3.4',
+    name: '余烬共振',
+    synergy: 'ember',
+    synergyLabel: '萤火流',
+    desc: '萤火符塔每第 3 次攻击发射炽金龙炎弹，造成 180% 伤害并直接击碎目标护盾。',
+    icon: [
+      '....33....',
+      '...3333...',
+      '..332233..',
+      '.33233233.',
+      '.32333323.',
+      '..323323..',
+      '...3223...',
+      '....33....',
+      '....22....',
       '..........',
     ],
   },
@@ -376,11 +436,35 @@ export function getFrostSlowParams(
   baseFactor: number,
   baseDuration: number,
   installed: readonly PatchId[]
-): { factor: number; duration: number } {
+): { factor: number; duration: number; rangeMult: number } {
+  const rangeMult = hasPatch(installed, 'absolute_zero') ? 1.2 : 1.0;
   if (hasPatch(installed, 'frost_shatter')) {
-    return { factor: 0.34, duration: baseDuration + 1.2 };
+    return { factor: 0.34, duration: baseDuration + 1.2, rangeMult };
   }
-  return { factor: baseFactor, duration: baseDuration };
+  return { factor: baseFactor, duration: baseDuration, rangeMult };
+}
+
+export function getOverclockMatrixBonus(
+  towerId: number,
+  towers: readonly Tower[],
+  leylines: ReadonlyArray<{ fromTowerId: number | null; toTowerId: number | null }>,
+  installed: readonly PatchId[]
+): number {
+  if (!hasPatch(installed, 'overclock_matrix')) return 1.0;
+  let lv2Neighbors = 0;
+  const seen = new Set<number>();
+  for (const edge of leylines) {
+    let otherId: number | null = null;
+    if (edge.fromTowerId === towerId) otherId = edge.toTowerId;
+    else if (edge.toTowerId === towerId) otherId = edge.fromTowerId;
+    if (otherId === null || seen.has(otherId)) continue;
+    seen.add(otherId);
+    const neighbor = towers.find((t) => t.id === otherId);
+    if (neighbor && neighbor.level === 2) {
+      lv2Neighbors++;
+    }
+  }
+  return 1 + Math.min(2, lv2Neighbors) * 0.12;
 }
 
 export function getGaleKnockbackTiles(

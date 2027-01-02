@@ -357,7 +357,39 @@ const CORRIDOR_PATH: GridPoint[] = [
   { col: 6, row: 6 },
 ];
 
-export const MAP_ORDER: MapId[] = ['ring_nest', 'twin_spiral', 'astral_corridor'];
+// 04 镜像裂谷（东西镜像双峡谷，23 格对称夹击，双高地口袋 + 中央跨裂隙地脉阵地）
+const MIRROR_RIFT_PATH_A: GridPoint[] = [
+  { col: 0, row: 2 },
+  { col: 1, row: 2 },
+  { col: 2, row: 2 },
+  { col: 3, row: 2 },
+  { col: 4, row: 2 },
+  { col: 4, row: 3 },
+  { col: 4, row: 4 },
+  { col: 3, row: 4 },
+  { col: 2, row: 4 },
+  { col: 2, row: 5 },
+  { col: 2, row: 6 },
+  { col: 2, row: 7 },
+  { col: 2, row: 8 },
+  { col: 2, row: 9 },
+  { col: 2, row: 10 },
+  { col: 3, row: 10 },
+  { col: 4, row: 10 },
+  { col: 5, row: 10 },
+  { col: 6, row: 10 },
+  { col: 6, row: 9 },
+  { col: 6, row: 8 },
+  { col: 6, row: 7 },
+  { col: 6, row: 6 },
+];
+
+export const MAP_ORDER: MapId[] = [
+  'ring_nest',
+  'twin_spiral',
+  'astral_corridor',
+  'mirror_rift',
+];
 
 export const MAPS: Record<MapId, MapDef> = {
   ring_nest: {
@@ -384,12 +416,21 @@ export const MAPS: Record<MapId, MapDef> = {
     desc: '超长单廊 · 风霜循环极佳试验场',
     paths: [CORRIDOR_PATH],
   },
+  mirror_rift: {
+    id: 'mirror_rift',
+    code: '04',
+    name: '04 镜像裂谷',
+    shortName: '04 裂谷',
+    desc: '镜像双峡 · 跨裂隙地脉折射阵地',
+    paths: [MIRROR_RIFT_PATH_A, rotate180(MIRROR_RIFT_PATH_A)],
+  },
 };
 
 const MAP_PATH_SETS: Record<MapId, Set<string>> = {
   ring_nest: new Set(MAPS.ring_nest.paths.flat().map((p) => `${p.col},${p.row}`)),
   twin_spiral: new Set(MAPS.twin_spiral.paths.flat().map((p) => `${p.col},${p.row}`)),
   astral_corridor: new Set(MAPS.astral_corridor.paths.flat().map((p) => `${p.col},${p.row}`)),
+  mirror_rift: new Set(MAPS.mirror_rift.paths.flat().map((p) => `${p.col},${p.row}`)),
 };
 
 export function isNestArea(col: number, row: number): boolean {

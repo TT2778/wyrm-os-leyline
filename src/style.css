@@ -1058,21 +1058,21 @@ html[data-crt='off'] .metric-value {
 
 .patch-tooltip[hidden] { display: none; }
 
-/* 上下文操作条 */
+/* 上下文操作条（两行堆叠布局，确保桌面与手机端超频/修复/拆除按钮永不与状态文字重叠） */
 .inspector-bar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
   border-color: var(--l3);
   background: var(--l0);
 }
 
 .inspector-bar[hidden] { display: none; }
-.inspector-info { display: flex; flex-direction: column; min-width: 0; }
-.inspector-info strong { color: var(--l3); font-size: 12.5px; white-space: nowrap; }
-.inspector-info span { font-size: 11px; color: var(--l2); opacity: 0.88; white-space: nowrap; }
-.inspector-actions { display: flex; gap: 4px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+.inspector-info { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.inspector-info strong { color: var(--l3); font-size: 12.5px; white-space: nowrap; flex-shrink: 0; }
+.inspector-info span { font-size: 11px; color: var(--l2); opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inspector-actions { display: flex; gap: 4px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; width: 100%; }
 .inspector-actions [hidden] { display: none; }
 .overclock-btn {
   border-color: #ffe47a;
@@ -1781,6 +1781,7 @@ html[data-crt='off'] .metric-value {
   .sidebar-panel { gap: 5px; min-width: 0; max-width: 100%; }
   .panel-box { padding: 5px 8px; max-width: 100%; }
   .inspector-bar { flex-direction: column; align-items: stretch; gap: 5px; }
+  .inspector-info { flex-direction: column; gap: 1px; }
   .inspector-info span { overflow: hidden; text-overflow: ellipsis; }
   .inspector-actions { width: 100%; justify-content: flex-end; }
   .rhythm-controls { justify-content: space-between; }
